@@ -1,3 +1,4 @@
+
 const iconPaths = {
   check: "m5 12 4 4L19 6",
   library: "M4 4h4v16H4zm6 0h4v16h-4zm6 2 4-1 3 14-4 1z",
@@ -55,6 +56,65 @@ function BookArtwork() {
       <circle cx="425" cy="172" r="4" fill="#91dcc8" />
       <path d="M191 211h36m-18-18v36m218-184h27m-14-13v26" stroke="#83bcb5" opacity=".65" />
     </svg>
+  );
+}
+
+/* Common Reader Dashboard
+   Is component ko saare modules mein reuse karenge. */
+export function ReaderDashboard({ onNavigate }) {
+  return (
+    <div className="space-y-7 pb-8">
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-[clamp(1.6rem,3vw,2.15rem)] font-bold tracking-tight text-[#10283f]">
+            Executive Dashboard
+          </h1>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Track issue readiness, submissions and deadlines.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("Published Editions")}
+          className="flex min-h-10 items-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg"
+        >
+          <Icon name="archive" className="h-4 w-4" />
+          Browse editions
+        </button>
+      </section>
+
+      <section className="relative isolate flex min-h-[300px] items-center overflow-hidden rounded-[24px] bg-gradient-to-br from-[#10283f] via-[#123f50] to-[#087f83] text-white shadow-[0_20px_50px_-20px_rgba(16,40,63,0.45)] ring-1 ring-white/10">
+        <BookArtwork />
+
+        <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-white/10" />
+
+        <div className="relative z-10 max-w-[65%] p-8 max-sm:max-w-[88%] max-sm:p-5">
+          <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-[#aee5d5]">
+            QUALITY LEARNERS™
+          </p>
+
+          <h2 className="max-w-[580px] font-serif text-[clamp(2rem,4.2vw,3.4rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-white drop-shadow-sm">
+            Explore the bulletin archive
+          </h2>
+
+          <p className="mb-6 mt-4 text-sm leading-6 text-[#cee0ea]">
+            Advancing Pharmaceutical Excellence Through Shared Learning
+          </p>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("Published Editions")}
+            className="flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-[#aee5d5] px-5 py-2.5 text-sm font-semibold text-[#113a42] shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl"
+          >
+            <Icon name="archive" className="h-4 w-4" />
+            Browse published editions
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -123,71 +183,12 @@ function Dashboard({ onNavigate, role }) {
     "approver",
   ];
 
-  // Reader Dashboard
   if (role === "reader") {
-    return (
-      <div className="space-y-7 pb-8">
-        {/* Dashboard Heading */}
-        <section className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-[clamp(1.6rem,3vw,2.15rem)] font-bold tracking-tight text-[#10283f]">
-              Executive Dashboard
-            </h1>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Track issue readiness, submissions and deadlines.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate("Published Editions")}
-            className="flex min-h-10 items-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg"
-          >
-            <Icon name="archive" className="h-4 w-4" />
-            Browse editions
-          </button>
-        </section>
-
-        {/* Reader Archive Banner */}
-        <section className="relative isolate flex min-h-[300px] items-center overflow-hidden rounded-[24px] bg-gradient-to-br from-[#10283f] via-[#123f50] to-[#087f83] text-white shadow-[0_20px_50px_-20px_rgba(16,40,63,0.45)] ring-1 ring-white/10">
-          <BookArtwork />
-
-          <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full border border-white/10" />
-          <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-white/10" />
-
-          <div className="relative z-10 max-w-[65%] p-8 max-sm:max-w-[88%] max-sm:p-5">
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-[#aee5d5]">
-              QUALITY LEARNERS™
-            </p>
-
-            <h2 className="max-w-[580px] font-serif text-[clamp(2rem,4.2vw,3.4rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-white drop-shadow-sm">
-              Explore the bulletin archive
-            </h2>
-
-            <p className="mb-6 mt-4 text-sm leading-6 text-[#cee0ea]">
-              Advancing Pharmaceutical Excellence Through Shared Learning
-            </p>
-
-            <button
-              type="button"
-              onClick={() => onNavigate("Published Editions")}
-              className="flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-[#aee5d5] px-5 py-2.5 text-sm font-semibold text-[#113a42] shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl"
-            >
-              <Icon name="archive" className="h-4 w-4" />
-              Browse published editions
-            </button>
-          </div>
-        </section>
-      </div>
-    );
+    return <ReaderDashboard onNavigate={onNavigate} />;
   }
 
-  // Existing Dashboard for all other roles
   return (
     <div className="space-y-7 pb-8">
-
-      {/* Dashboard Heading */}
       <section className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
@@ -201,7 +202,6 @@ function Dashboard({ onNavigate, role }) {
           </p>
         </div>
 
-        {/* Role-wise Buttons */}
         <div className="flex flex-wrap items-center gap-3">
           {(role === "admin" || role === "coord") && (
             <button
@@ -235,7 +235,6 @@ function Dashboard({ onNavigate, role }) {
         </div>
       </section>
 
-      {/* Bulletin Banner */}
       <section className="relative isolate flex min-h-[245px] items-center overflow-hidden rounded-[24px] bg-gradient-to-br from-[#10283f] via-[#123f50] to-[#087f83] text-white shadow-[0_20px_50px_-20px_rgba(16,40,63,0.45)] ring-1 ring-white/10">
         <BookArtwork />
 
@@ -281,7 +280,6 @@ function Dashboard({ onNavigate, role }) {
         </div>
       </section>
 
-      {/* Summary Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((item, index) => (
           <div
@@ -294,7 +292,6 @@ function Dashboard({ onNavigate, role }) {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-50 to-emerald-100 text-[#087f83] shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md">
                 <Icon name={item.icon} className="h-5 w-5" />
               </div>
-
               <span className="text-xs font-semibold text-slate-400">
                 0{index + 1}
               </span>
@@ -303,11 +300,9 @@ function Dashboard({ onNavigate, role }) {
             <strong className="relative mt-5 block text-[2.15rem] font-bold leading-none tracking-tight text-[#10283f] tabular-nums transition-colors duration-300 group-hover:text-[#087f83]">
               {item.value}
             </strong>
-
             <p className="relative mt-3 text-sm font-semibold tracking-wide text-slate-600">
               {item.title}
             </p>
-
             <p className="relative mt-1 text-xs text-slate-400">
               {item.label}
             </p>
@@ -315,10 +310,7 @@ function Dashboard({ onNavigate, role }) {
         ))}
       </section>
 
-      {/* Recent Activity and Right Panels */}
       <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.65fr_1fr]">
-
-        {/* Recent Editorial Activity */}
         <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5">
             <div>
@@ -368,13 +360,11 @@ function Dashboard({ onNavigate, role }) {
                         {article.id}
                       </p>
                     </td>
-
                     <td className="px-4 py-4 align-middle">
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-600">
                         {article.bulletin}
                       </span>
                     </td>
-
                     <td className="px-4 py-4 align-middle">
                       <span
                         className={`inline-flex whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-semibold ring-1 ring-inset ${
@@ -398,10 +388,7 @@ function Dashboard({ onNavigate, role }) {
           </div>
         </div>
 
-        {/* Right Side Panels */}
         <div className="grid min-w-0 gap-5">
-
-          {/* Editorial Pipeline */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-5 flex items-center justify-between">
               <div>
@@ -412,7 +399,6 @@ function Dashboard({ onNavigate, role }) {
                   Editorial pipeline
                 </h2>
               </div>
-
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
                 <Icon name="check" className="h-5 w-5" />
               </div>
@@ -429,13 +415,10 @@ function Dashboard({ onNavigate, role }) {
                       {item.value}
                     </strong>
                   </div>
-
                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-400 transition-all duration-700"
-                      style={{
-                        width: `${(item.value / 5) * 100}%`,
-                      }}
+                      style={{ width: `${(item.value / 5) * 100}%` }}
                     />
                   </div>
                 </div>
@@ -443,7 +426,6 @@ function Dashboard({ onNavigate, role }) {
             </div>
           </div>
 
-          {/* Upcoming Issue Deadlines */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
               <div>
@@ -454,7 +436,6 @@ function Dashboard({ onNavigate, role }) {
                   Upcoming issue deadlines
                 </h2>
               </div>
-
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
                 <Icon name="calendar" className="h-5 w-5" />
               </div>
@@ -467,7 +448,6 @@ function Dashboard({ onNavigate, role }) {
                     <span className="text-[10px] font-bold uppercase">Nov</span>
                     <span className="text-sm font-bold">30</span>
                   </div>
-
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-[#10283f]">
                       Quality Management
@@ -477,7 +457,6 @@ function Dashboard({ onNavigate, role }) {
                     </p>
                   </div>
                 </div>
-
                 <span className="whitespace-nowrap text-xs font-semibold text-slate-500">
                   30 Nov 2026
                 </span>
@@ -485,21 +464,21 @@ function Dashboard({ onNavigate, role }) {
 
               <div className="flex items-center justify-between gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                    <span className="text-[10px] font-bold uppercase">Dec</span>
-                    <span className="text-sm font-bold">06</span>
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[#10283f]">
-                      BLQ-005
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Quality in everyday practice
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                      <span className="text-[10px] font-bold uppercase">Dec</span>
+                      <span className="text-sm font-bold">06</span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[#10283f]">
+                        BLQ-005
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Quality in everyday practice
+                      </p>
+                    </div>
                   </div>
                 </div>
-
                 <span className="whitespace-nowrap text-xs font-semibold text-slate-500">
                   06 Dec 2026
                 </span>
