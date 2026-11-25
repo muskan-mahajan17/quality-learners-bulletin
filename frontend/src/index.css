@@ -1,1 +1,22 @@
 @import "tailwindcss";
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(174, 229, 213, 0.28) transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(174, 229, 213, 0.28);
+  border-radius: 20px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(174, 229, 213, 0.55);
+}
