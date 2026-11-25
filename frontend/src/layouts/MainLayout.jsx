@@ -1,8 +1,10 @@
+
 import CallForArticles from "../pages/CallForArticles";
 import ArticleSubmissions from "../pages/ArticleSubmissions";
+import MyArticles from "../pages/MyArticles";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
-import Dashboard from "../pages/Dashboard";
+import Dashboard, { ReaderDashboard } from "../pages/Dashboard";
 import BulletinManagement from "../pages/BulletinManagement";
 import { useState, useEffect } from "react";
 
@@ -60,12 +62,16 @@ function MainLayout() {
 
         {/* Page Content */}
         <main className="p-6">
-          {activePage === "Bulletin Management" ? (
+          {role === "reader" ? (
+            <ReaderDashboard onNavigate={setActivePage} />
+          ) : activePage === "Bulletin Management" ? (
             <BulletinManagement role={role} />
           ) : activePage === "Call for Articles" ? (
             <CallForArticles role={role} />
           ) : activePage === "Article Submissions" ? (
             <ArticleSubmissions role={role} />
+          ) : activePage === "My Articles" ? (
+            <MyArticles role={role} />
           ) : (
             <Dashboard
               onNavigate={setActivePage}
