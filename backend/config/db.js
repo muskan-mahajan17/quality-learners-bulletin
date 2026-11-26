@@ -1,15 +1,27 @@
 
-const mongoose = require("mongoose");
+const mysql = require("mysql2/promise");
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || "localhost",
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME || "quality_learners",
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+});
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    const connection = await pool.getConnection();
 
-    console.log("MongoDB connected successfully!");
+    console.log("MySQL connected successfully!");
+
+    connection.release();
   } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
+    console.error("MySQL connection failed:", error.message);
     process.exit(1);
   }
 };
 
-module.exports = connectDB;
+module.exports = { connectDB, pool };
