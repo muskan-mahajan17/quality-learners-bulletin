@@ -2,21 +2,58 @@
 import { useState } from "react";
 
 function Login() {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  // Handle user login
+  const handleLogin = async (e) => {
     e.preventDefault();
 
-    if (!email || !password) {
-      setMessage("Please enter your email and password.");
+    if (!username || !password) {
+      setMessage("Please enter your username and password.");
       return;
     }
 
-    setMessage("Authentication API integration is pending.");
+    try {
+      setLoading(true);
+      setMessage("");
+
+      const response = await fetch(
+        "http://localhost:5000/api/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            username,
+            password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setMessage(data.message || "Login failed.");
+        return;
+      }
+
+      // Store authentication details
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+
+      setMessage("Login successful!");
+
+    } catch (error) {
+      setMessage("Unable to connect to the server.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -74,8 +111,8 @@ function Login() {
         }
 
         .login-card {
-           width: 100%;
-           max-width: 540px;
+          width: 100%;
+          max-width: 540px;
           position: relative;
           z-index: 2;
           padding: 42px 45px 35px;
@@ -167,14 +204,14 @@ function Login() {
 
           <div>
             <label className="block text-[12px] font-semibold text-[#344c5e] mb-2">
-              Email Address
+              Username
             </label>
 
             <input
-              type="email"
-              placeholder="Enter your email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              type="text"
+              placeholder="Enter your username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className="login-input w-full h-[50px] px-4 rounded-xl border border-[#dfe7eb] bg-white text-[13px] text-[#243d50] transition"
             />
           </div>
@@ -227,9 +264,10 @@ function Login() {
 
           <button
             type="submit"
-            className="login-submit w-full h-[51px] rounded-xl text-white text-[13px] font-bold tracking-wide"
+            disabled={loading}
+            className="login-submit w-full h-[51px] rounded-xl text-white text-[13px] font-bold tracking-wide disabled:opacity-60"
           >
-            Sign In to Workspace →
+            {loading ? "Signing In..." : "Sign In to Workspace →"}
           </button>
 
           {message && (
