@@ -22,13 +22,26 @@ const publishingRoutes = require("./routes/publishingRoutes");
 // Import User Routes
 const userRoutes = require("./routes/userRoutes");
 
+// Import Permission Routes
+const permissionRoutes = require("./routes/permissionRoutes");
+
+// Import Authentication Routes
+const authRoutes = require("./routes/authRoutes");
+
+// Import Role Routes
+const roleRoutes = require("./routes/roleRoutes");
+
+// Import Dashboard Routes
+const dashboardRoutes = require("./routes/dashboardRoutes");
+
+// Initialize Express application
 const app = express();
 
-// Middleware
+// Configure application middleware
 app.use(cors());
 app.use(express.json());
 
-// Test API
+// Test API to check server status
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -36,22 +49,34 @@ app.get("/", (req, res) => {
   });
 });
 
-// Article APIs
+// Register Article APIs
 app.use("/api/articles", articleRoutes);
 
-// Submission APIs
+// Register Submission APIs
 app.use("/api/submissions", submissionRoutes);
 
-// Editorial APIs
+// Register Editorial Workflow APIs
 app.use("/api/editorial-workflows", editorialWorkflowRoutes);
 
-// Publishing APIs
+// Register Publishing APIs
 app.use("/api/publishing", publishingRoutes);
 
-// User APIs
+// Register User APIs
 app.use("/api/users", userRoutes);
 
-// Start server after MySQL database connection
+// Register Authentication APIs
+app.use("/api/auth", authRoutes);
+
+// Register Role APIs
+app.use("/api/roles", roleRoutes);
+
+// Register Permission APIs
+app.use("/api/permissions", permissionRoutes);
+
+// Register Dashboard APIs
+app.use("/api/dashboard", dashboardRoutes);
+
+// Start server after establishing database connection
 const startServer = async () => {
   await connectDB();
 
@@ -62,4 +87,5 @@ const startServer = async () => {
   });
 };
 
+// Execute server startup
 startServer();
