@@ -4,6 +4,11 @@ import AdminSidebar from "../admin-components/AdminSidebar";
 import AdminNavbar from "../admin-components/AdminNavbar";
 import AdminDashboard from "../admin-pages/AdminDashboard";
 import UserManagement from "../admin-pages/UserManagement";
+import RolePermission from "../admin-pages/RolePermission";
+import GroupPermission from "../admin-pages/GroupPermission";
+import LoginHistory from "../admin-pages/LoginHistory";
+import UserActivityLog from "../admin-pages/UserActivityLog";
+import PasswordPolicy from "../admin-pages/PasswordPolicy";
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -25,15 +30,25 @@ function AdminLayout() {
         <AdminNavbar />
 
         <main className="flex-1 overflow-y-auto p-6 md:p-8">
-          {activePage === "dashboard" ? (
-            <AdminDashboard setActivePage={setActivePage} />
-          ) : ["login", "active-users", "inactive-users"].includes(activePage) ? (
-            <UserManagement
-              users={users}
-              setUsers={setUsers}
-              activePage={activePage}
-            />
-          ) : (
+         {activePage === "dashboard" ? (
+        <AdminDashboard setActivePage={setActivePage} />
+       ) : ["login", "active-users", "inactive-users"].includes(activePage) ? (
+          <UserManagement
+           users={users}
+      setUsers={setUsers}
+    activePage={activePage}
+  />
+) : activePage === "role-permission" ? (
+  <RolePermission />
+) : activePage === "group-permission" ? (
+  <GroupPermission />
+) : activePage === "login-history" ? (
+  <LoginHistory />
+) : activePage === "user-activity-log" ? (
+  <UserActivityLog />
+) : activePage === "password-policy" ? (
+  <PasswordPolicy />
+) : (
             <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
               <h2 className="text-2xl font-bold text-slate-800">
                 {pageTitle}
