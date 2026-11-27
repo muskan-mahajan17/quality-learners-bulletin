@@ -19,6 +19,9 @@ const editorialWorkflowRoutes = require("./routes/editorialWorkflowRoutes");
 // Import Publishing Routes
 const publishingRoutes = require("./routes/publishingRoutes");
 
+// Import User Routes
+const userRoutes = require("./routes/userRoutes");
+
 const app = express();
 
 // Middleware
@@ -44,6 +47,9 @@ app.use("/api/editorial-workflows", editorialWorkflowRoutes);
 
 // Publishing APIs
 app.use("/api/publishing", publishingRoutes);
+
+// User APIs
+app.use("/api/users", userRoutes);
 
 // Start server after MySQL database connection
 const startServer = async () => {
