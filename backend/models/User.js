@@ -93,6 +93,25 @@ async updateStatus(id, status) {
 
   return result;
 },
+async findByUsername(username) {
+  const [users] = await pool.execute(
+    `SELECT
+      id,
+      username,
+      full_name,
+      email,
+      password,
+      department,
+      role,
+      status
+    FROM users
+    WHERE username = ?`,
+    [username]
+  );
+
+  return users[0];
+},
+
 };
 
 module.exports = User;

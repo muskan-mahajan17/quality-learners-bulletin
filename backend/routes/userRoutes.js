@@ -10,6 +10,7 @@ const {
   updateUserStatus
 } = require("../controllers/userController");
 
+const verifyToken = require("../middleware/authMiddleware");
 //update user status
 router.patch("/:id/status", updateUserStatus);
 
@@ -23,6 +24,6 @@ router.get("/:id", getUserById);
 router.post("/", createUser);
 
 // Get all users
-router.get("/", getAllUsers);
+router.get("/", verifyToken, getAllUsers);
 
 module.exports = router;
