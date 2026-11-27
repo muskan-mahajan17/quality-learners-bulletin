@@ -22,11 +22,14 @@ const publishingRoutes = require("./routes/publishingRoutes");
 // Import User Routes
 const userRoutes = require("./routes/userRoutes");
 
+const authRoutes = require("./routes/authRoutes");
+
 const app = express();
 
 // Middleware
 app.use(cors());
 app.use(express.json());
+
 
 // Test API
 app.get("/", (req, res) => {
@@ -50,6 +53,9 @@ app.use("/api/publishing", publishingRoutes);
 
 // User APIs
 app.use("/api/users", userRoutes);
+
+// Authentication APIs
+app.use("/api/auth", authRoutes);
 
 // Start server after MySQL database connection
 const startServer = async () => {
