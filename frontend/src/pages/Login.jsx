@@ -1,7 +1,10 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 function Login() {
+  const navigate = useNavigate();
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -13,7 +16,7 @@ function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
 
-    if (!username || !password) {
+    if (!username.trim() || !password) {
       setMessage("Please enter your username and password.");
       return;
     }
@@ -30,7 +33,7 @@ function Login() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            username,
+            username: username.trim(),
             password,
           }),
         }
@@ -44,10 +47,20 @@ function Login() {
       }
 
       // Store authentication details
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      if (rememberMe) {
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user));
+      } else {
+        sessionStorage.setItem("token", data.token);
+        sessionStorage.setItem("user", JSON.stringify(data.user));
+      }
 
-      setMessage("Login successful!");
+      // Redirect based on user role
+if (data.user.role === "Admin") {
+  navigate("/admin-dashboard", { replace: true });
+} else {
+  navigate("/", { replace: true });
+}
 
     } catch (error) {
       setMessage("Unable to connect to the server.");
@@ -155,6 +168,7 @@ function Login() {
           .login-card {
             padding: 32px 24px 27px;
           }
+
           .login-screen {
             padding: 20px 14px;
             background-attachment: scroll;
