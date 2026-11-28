@@ -1,36 +1,90 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function PublishedEditions() {
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("All years");
   const [theme, setTheme] = useState("All themes");
   const [showEdition, setShowEdition] = useState(false);
+  const [selectedEdition, setSelectedEdition] = useState(null);
+// Backend published editions
+const [editions, setEditions] = useState([]);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState("");
+const [retryCount, setRetryCount] = useState(0);
 
-  const edition = {
-    id: "BLQ-004",
-    version: "Version 1",
-    title: "From Capability to Culture",
-    subtitle: "Quality Learners™ Bulletin — Issue 4",
-    date: "05 Nov 2026",
-    articles: 5,
-    sessions: 4,
-    year: "2026",
-    theme: "From Capability to Culture",
+useEffect(() => {
+  const fetchEditions = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch(
+        "http://localhost:5000/api/publishing"
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Unable to fetch published editions."
+        );
+      }
+
+      const records =
+        result.publishing ||
+        result.editions ||
+        result.data ||
+        result.records ||
+        [];
+
+      setEditions(Array.isArray(records) ? records : []);
+    } catch (err) {
+      console.error("Published editions fetch error:", err);
+      setError(err.message || "Unable to load published editions.");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  fetchEditions();
+}, [retryCount]);
+
+  const publishedEditions = editions
+  .filter((item) => item.status === "Published")
+  .map((item) => {
+    const publishedDate = new Date(item.created_at);
+
+    return {
+      id: item.id,
+      title: item.bulletin_title,
+      subtitle: item.edition_name,
+      publishedBy: item.published_by,
+      status: item.status,
+      date: publishedDate.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+      year: String(publishedDate.getFullYear()),
+      theme: item.edition_name,
+    };
+  });
+
+  const visibleEditions = publishedEditions.filter((item) => {
   const matchesYear =
-    year === "All years" || year === edition.year;
+    year === "All years" || year === item.year;
 
   const matchesTheme =
-    theme === "All themes" || theme === edition.theme;
+    theme === "All themes" || theme === item.theme;
 
   const matchesSearch =
-  `${edition.id} ${edition.title} ${edition.subtitle} ${edition.date}`
-    .toLowerCase()
-    .includes(search.toLowerCase());
+    `${item.id} ${item.title} ${item.subtitle} ${item.date} ${item.publishedBy}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
 
-const visible = matchesYear && matchesTheme && matchesSearch;
+  return matchesYear && matchesTheme && matchesSearch;
+});
 
   const handlePrint = () => {
     window.print();
@@ -51,9 +105,36 @@ const visible = matchesYear && matchesTheme && matchesSearch;
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-slate-200">
-            Read and print editions from the digital archive.
-          </p>
+              {loading
+                ? "Loading editions..."
+                : error
+                ? "Unable to load editions."
+                : `${publishedEditions.length} published ${
+                    publishedEditions.length === 1 ? "edition" : "editions"
+                  } available in the digital archive.`}
+            </p>
         </div>
+
+        {/* Loading State */}
+{loading && (
+  <div className="rounded-xl border border-teal-100 bg-white p-5 text-center text-sm font-medium text-teal-700 shadow-sm">
+    Loading published editions...
+  </div>
+)}
+
+{/* Error State */}
+{!loading && error && (
+  <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+    <p>{error}</p>
+
+    <button
+      onClick={() => setRetryCount((count) => count + 1)}
+      className="mt-4 rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+    >
+      Try Again
+    </button>
+  </div>
+)}
 
         {/* Filters */}
         <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
@@ -83,7 +164,13 @@ const visible = matchesYear && matchesTheme && matchesSearch;
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
             >
               <option>All years</option>
-              <option value="2026">2026</option>
+              {[...new Set(publishedEditions.map((item) => item.year))].map(
+  (itemYear) => (
+    <option key={itemYear} value={itemYear}>
+      {itemYear}
+    </option>
+  )
+)}
             </select>
           </div>
 
@@ -98,23 +185,32 @@ const visible = matchesYear && matchesTheme && matchesSearch;
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
             >
               <option>All themes</option>
-              <option value="From Capability to Culture">
-                From Capability to Culture
-              </option>
+              {[...new Set(publishedEditions.map((item) => item.theme))].map(
+  (itemTheme) => (
+    <option key={itemTheme} value={itemTheme}>
+      {itemTheme}
+    </option>
+  )
+)}
             </select>
           </div>
         </div>
 
         {/* Edition Card */}
-        {visible ? (
-          <div className="max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg">
+        {visibleEditions.length > 0 ? (
+  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    {visibleEditions.map((edition) => (
+          <div
+  key={edition.id}
+  className="max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg"
+>
 
             <div className="relative overflow-hidden bg-gradient-to-br from-[#10283f] via-[#17445a] to-[#167d79] p-7 text-white md:p-9">
               <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border-[30px] border-white/10" />
 
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
                 <span className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold">
-                  {edition.id} · {edition.version}
+                  {edition.id} · Published Edition
                 </span>
 
                 <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-teal-100">
@@ -143,28 +239,31 @@ const visible = matchesYear && matchesTheme && matchesSearch;
             <div className="space-y-5 p-6 md:p-7">
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">
-                    Articles
-                  </p>
-                  <p className="mt-2 text-2xl font-bold text-[#173c50]">
-                    {edition.articles}
-                  </p>
-                </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                    <p className="text-xs font-medium text-slate-500">
+                      Published By
+                    </p>
+                    <p className="mt-2 text-lg font-bold text-[#173c50]">
+                      {edition.publishedBy || "—"}
+                    </p>
+                  </div>
 
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">
-                    Sessions in snapshot
-                  </p>
-                  <p className="mt-2 text-2xl font-bold text-[#173c50]">
-                    {edition.sessions}
-                  </p>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                    <p className="text-xs font-medium text-slate-500">
+                      Publication Status
+                    </p>
+                    <p className="mt-2 text-lg font-bold text-[#173c50]">
+                      {edition.status}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
               <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row">
                 <button
-                  onClick={() => setShowEdition(true)}
+                  onClick={() => {
+                    setSelectedEdition(edition);
+                    setShowEdition(true);
+                  }}                   
                   className="flex-1 rounded-xl bg-[#102f46] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#16465b]"
                 >
                   Read edition
@@ -178,9 +277,11 @@ const visible = matchesYear && matchesTheme && matchesSearch;
                 </button>
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+                    </div>
+        ))}
+      </div>
+    ) : !loading && !error ? (
+  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
             <div className="text-4xl">📚</div>
             <h3 className="mt-3 font-bold text-slate-700">
               No published editions found
@@ -189,26 +290,26 @@ const visible = matchesYear && matchesTheme && matchesSearch;
               Try changing the selected year or theme.
             </p>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Read Edition Modal */}
-      {showEdition && (
+      {showEdition && selectedEdition && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
           <div className="my-6 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
 
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#398b82]">
-                  {edition.id} · {edition.version}
+                  {selectedEdition.id} · Published Edition
                 </p>
 
                 <h2 className="mt-2 text-2xl font-bold text-[#173c50]">
-                  {edition.title}
+                  {selectedEdition.title}
                 </h2>
 
                 <p className="mt-2 text-sm text-slate-500">
-                  {edition.subtitle}
+                  {selectedEdition.subtitle}
                 </p>
               </div>
 
@@ -226,12 +327,16 @@ const visible = matchesYear && matchesTheme && matchesSearch;
               </p>
 
               <p className="mt-3 text-sm text-slate-600">
-                Publication date: {edition.date}
+                Publication date: {selectedEdition.date}
               </p>
 
               <p className="mt-2 text-sm text-slate-600">
-                {edition.articles} articles · {edition.sessions} sessions in snapshot
-              </p>
+                   Published by: {selectedEdition.publishedBy || "—"}
+                 </p>
+
+                 <p className="mt-2 text-sm text-slate-600">
+                   Status: {selectedEdition.status}
+                 </p>
             </div>
 
             <div className="mt-6 flex flex-wrap justify-end gap-3">
