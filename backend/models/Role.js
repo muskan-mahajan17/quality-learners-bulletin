@@ -57,6 +57,49 @@ const Role = {
 
     return result;
   },
+  // Assign permissions to a role
+async assignPermissions(roleId, permissionIds) {
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    // Remove existing permissions
+    await connection.execute(
+      `DELETE FROM role_permissions WHERE role_id = ?`,
+      [roleId]
+    );
+
+    // Insert newly selected permissions
+    for (const permissionId of permissionIds) {
+      await connection.execute(
+        `INSERT INTO role_permissions (role_id, permission_id)
+         VALUES (?, ?)`,
+        [roleId, permissionId]
+      );
+    }
+
+    await connection.commit();
+
+    return true;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+},
+// Get permissions assigned to a role
+async getAssignedPermissions(roleId) {
+  const [permissions] = await pool.execute(
+    `SELECT permission_id
+     FROM role_permissions
+     WHERE role_id = ?`,
+    [roleId]
+  );
+
+  return permissions.map((item) => item.permission_id);
+},
 };
 
 module.exports = Role;

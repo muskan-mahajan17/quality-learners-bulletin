@@ -8,6 +8,8 @@ const {
   getRoleById,
   updateRole,
   deleteRole,
+  assignRolePermissions,
+  getRolePermissions,
 } = require("../controllers/roleController");
 
 const verifyToken = require("../middleware/authMiddleware");
@@ -18,6 +20,12 @@ router.post("/", verifyToken, verifyAdmin, createRole);
 
 // Get all roles - Admin only
 router.get("/", verifyToken, verifyAdmin, getAllRoles);
+
+// Assign permissions to a role - Admin only
+router.put("/:id/permissions", verifyToken, verifyAdmin, assignRolePermissions);
+
+// Get permissions assigned to a role - Admin only
+router.get("/:id/permissions", verifyToken, verifyAdmin, getRolePermissions);
 
 // Get a role by ID - Admin only
 router.get("/:id", verifyToken, verifyAdmin, getRoleById);

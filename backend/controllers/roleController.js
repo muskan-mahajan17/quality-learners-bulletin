@@ -118,6 +118,88 @@ const updateRole = async (req, res) => {
   }
 };
 
+// Assign permissions to a role
+const assignRolePermissions = async (req, res) => {
+  try {
+    const roleId = Number(req.params.id);
+    const { permissionIds } = req.body;
+
+    if (
+      !Number.isInteger(roleId) ||
+      roleId <= 0 ||
+      !Array.isArray(permissionIds) ||
+      !permissionIds.every(
+        (id) => Number.isInteger(id) && id > 0
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid role ID and permission IDs are required",
+      });
+    }
+
+    const role = await Role.getById(roleId);
+
+    if (!role) {
+      return res.status(404).json({
+        success: false,
+        message: "Role not found",
+      });
+    }
+
+    await Role.assignPermissions(roleId, permissionIds);
+
+    return res.status(200).json({
+      success: true,
+      message: "Permissions assigned successfully",
+    });
+  } catch (error) {
+    console.error("Assign Permissions Error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to assign permissions",
+    });
+  }
+};
+
+// Get permissions assigned to a role
+const getRolePermissions = async (req, res) => {
+  try {
+    const roleId = Number(req.params.id);
+
+    if (!Number.isInteger(roleId) || roleId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid role ID is required",
+      });
+    }
+
+    const role = await Role.getById(roleId);
+
+    if (!role) {
+      return res.status(404).json({
+        success: false,
+        message: "Role not found",
+      });
+    }
+
+    const permissionIds = await Role.getAssignedPermissions(roleId);
+
+    return res.status(200).json({
+      success: true,
+      permissionIds,
+    });
+  } catch (error) {
+    console.error("Get Role Permissions Error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch role permissions",
+    });
+  }
+};
+
 // Delete a role
 const deleteRole = async (req, res) => {
   try {
@@ -150,4 +232,6 @@ module.exports = {
   getRoleById,
   updateRole,
   deleteRole,
+  assignRolePermissions,
+  getRolePermissions,
 };
