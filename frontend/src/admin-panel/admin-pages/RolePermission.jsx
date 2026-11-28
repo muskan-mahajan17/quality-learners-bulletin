@@ -92,8 +92,6 @@ const modules = [
   { key: "reports", label: "Reports & Analytics" },
 ];
 
-const API_URL = "http://localhost:5000/api";
-
 function RolePermission() {
   const [roles, setRoles] = useState(initialRoles);
   const [selectedRole, setSelectedRole] = useState(
@@ -108,9 +106,7 @@ function RolePermission() {
   const handlePermissionChange = (permissionId) => {
     setSelectedPermissions((previousPermissions) =>
       previousPermissions.includes(permissionId)
-        ? previousPermissions.filter(
-            (id) => id !== permissionId
-          )
+        ? previousPermissions.filter((id) => id !== permissionId)
         : [...previousPermissions, permissionId]
     );
   };
@@ -183,6 +179,7 @@ function RolePermission() {
         <h2 className="text-2xl font-bold text-slate-800">
           Role Permissions
         </h2>
+
         <p className="mt-1 text-sm text-slate-500">
           Manage module access and permissions for different user roles.
         </p>
