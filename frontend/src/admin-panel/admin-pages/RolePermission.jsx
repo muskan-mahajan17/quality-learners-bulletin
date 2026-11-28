@@ -13,27 +13,45 @@ const modules = [
   { key: "reports", label: "Reports & Analytics" },
 ];
 
+// Get login token
+const getToken = () => {
+  return (
+    localStorage.getItem("token") ||
+    sessionStorage.getItem("token")
+  );
+};
+
+// Common API headers
+const getHeaders = () => {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${getToken()}`,
+  };
+};
+
+// Read API response safely
+const readResponse = async (response) => {
+  const data = await response.json();
+
+  if (!response.ok || data.success === false) {
+    throw new Error(data.message || "Something went wrong");
+  }
+
+  return data;
+};
+
 function RolePermission() {
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
+
   const [selectedRole, setSelectedRole] = useState("");
   const [selectedPermissions, setSelectedPermissions] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Get authentication token
-  const getToken = () =>
-    localStorage.getItem("token") ||
-    sessionStorage.getItem("token");
-
-  // Common API headers
-  const getHeaders = () => ({
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${getToken()}`,
-  });
-
-  // Fetch roles and permissions
+  // Load roles and permissions from database
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
@@ -50,26 +68,20 @@ function RolePermission() {
             }),
           ]);
 
-        const rolesData = await rolesResponse.json();
-        const permissionsData = await permissionsResponse.json();
+        const rolesData = await readResponse(rolesResponse);
+        const permissionsData = await readResponse(
+          permissionsResponse
+        );
 
-        if (!rolesResponse.ok || !rolesData.success) {
-          throw new Error(
-            rolesData.message || "Failed to fetch roles"
-          );
-        }
+        const rolesList = rolesData.roles || [];
+        const permissionsList =
+          permissionsData.permissions || [];
 
-        if (!permissionsResponse.ok || !permissionsData.success) {
-          throw new Error(
-            permissionsData.message || "Failed to fetch permissions"
-          );
-        }
+        setRoles(rolesList);
+        setPermissions(permissionsList);
 
-        setRoles(rolesData.roles || []);
-        setPermissions(permissionsData.permissions || []);
-
-        if (rolesData.roles?.length > 0) {
-          setSelectedRole(String(rolesData.roles[0].id));
+        if (rolesList.length > 0) {
+          setSelectedRole(String(rolesList[0].id));
         }
       } catch (error) {
         setMessage(error.message);
@@ -81,7 +93,7 @@ function RolePermission() {
     fetchInitialData();
   }, []);
 
-  // Fetch permissions assigned to selected role
+  // Load selected role's permissions
   useEffect(() => {
     if (!selectedRole) {
       setSelectedPermissions([]);
@@ -99,15 +111,11 @@ function RolePermission() {
           }
         );
 
-        const data = await response.json();
+        const data = await readResponse(response);
 
-        if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Failed to fetch role permissions"
-          );
-        }
-
-        setSelectedPermissions(data.permissionIds || []);
+        setSelectedPermissions(
+          (data.permissionIds || []).map(Number)
+        );
       } catch (error) {
         setSelectedPermissions([]);
         setMessage(error.message);
@@ -117,28 +125,25 @@ function RolePermission() {
     fetchRolePermissions();
   }, [selectedRole]);
 
-  // Get currently selected role
-  const currentRole = roles.find(
-    (role) => String(role.id) === selectedRole
-  );
-
-  // Handle permission checkbox changes
+  // Handle checkbox changes
   const handlePermissionChange = (permissionId) => {
     setSelectedPermissions((previousPermissions) =>
       previousPermissions.includes(permissionId)
-        ? previousPermissions.filter((id) => id !== permissionId)
+        ? previousPermissions.filter(
+            (id) => id !== permissionId
+          )
         : [...previousPermissions, permissionId]
     );
   };
 
-  // Check whether a module is allowed
+  // Check whether permission is allowed
   const isPermissionAllowed = (moduleKey) => {
     const permission = permissions.find(
       (item) => item.permission_name === moduleKey
     );
 
     return permission
-      ? selectedPermissions.includes(permission.id)
+      ? selectedPermissions.includes(Number(permission.id))
       : false;
   };
 
@@ -147,7 +152,7 @@ function RolePermission() {
     isPermissionAllowed(module.key)
   ).length;
 
-  // Save selected permissions
+  // Save permissions to database
   const handleSavePermissions = async () => {
     if (!selectedRole) {
       setMessage("Please select a role.");
@@ -169,15 +174,11 @@ function RolePermission() {
         }
       );
 
-      const data = await response.json();
+      const data = await readResponse(response);
 
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Failed to save permissions"
-        );
-      }
-
-      setMessage("Permissions saved successfully!");
+      setMessage(
+        data.message || "Permissions saved successfully!"
+      );
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -185,6 +186,7 @@ function RolePermission() {
     }
   };
 
+  // Loading screen
   if (loading) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
@@ -217,6 +219,7 @@ function RolePermission() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          {/* Available Roles */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 font-bold text-slate-800">
               Available Roles
@@ -226,7 +229,9 @@ function RolePermission() {
               {roles.map((role) => (
                 <button
                   key={role.id}
-                  onClick={() => setSelectedRole(String(role.id))}
+                  onClick={() =>
+                    setSelectedRole(String(role.id))
+                  }
                   className={`w-full rounded-lg border p-4 text-left transition ${
                     selectedRole === String(role.id)
                       ? "border-cyan-500 bg-cyan-50"
@@ -245,6 +250,7 @@ function RolePermission() {
             </div>
           </div>
 
+          {/* Permission Section */}
           <div className="space-y-5 lg:col-span-2">
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -254,11 +260,21 @@ function RolePermission() {
                   </p>
 
                   <h3 className="mt-1 text-xl font-bold text-slate-800">
-                    {currentRole?.role_name}
+                    {
+                      roles.find(
+                        (role) =>
+                          String(role.id) === selectedRole
+                      )?.role_name
+                    }
                   </h3>
 
                   <p className="mt-1 text-sm text-slate-500">
-                    {currentRole?.description}
+                    {
+                      roles.find(
+                        (role) =>
+                          String(role.id) === selectedRole
+                      )?.description
+                    }
                   </p>
                 </div>
 
@@ -274,6 +290,7 @@ function RolePermission() {
               </div>
             </div>
 
+            {/* Module Permissions */}
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 p-5">
                 <h3 className="font-bold text-slate-800">
@@ -316,13 +333,15 @@ function RolePermission() {
                         checked={
                           permission
                             ? selectedPermissions.includes(
-                                permission.id
+                                Number(permission.id)
                               )
                             : false
                         }
                         disabled={!permission}
                         onChange={() =>
-                          handlePermissionChange(permission.id)
+                          handlePermissionChange(
+                            Number(permission.id)
+                          )
                         }
                         className="h-5 w-5 accent-cyan-600"
                       />
@@ -332,13 +351,16 @@ function RolePermission() {
               </div>
             </div>
 
+            {/* Save Button */}
             <div className="flex justify-end">
               <button
                 onClick={handleSavePermissions}
                 disabled={saving}
                 className="rounded-lg bg-cyan-600 px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {saving ? "Saving..." : "Save Permissions"}
+                {saving
+                  ? "Saving..."
+                  : "Save Permissions"}
               </button>
             </div>
           </div>
