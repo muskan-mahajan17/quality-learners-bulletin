@@ -1,6 +1,7 @@
 
 const jwt = require("jsonwebtoken");
 
+// Verify JWT token
 const verifyToken = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -19,7 +20,6 @@ const verifyToken = (req, res, next) => {
     req.user = decoded;
 
     next();
-
   } catch (error) {
     return res.status(401).json({
       success: false,
@@ -28,4 +28,18 @@ const verifyToken = (req, res, next) => {
   }
 };
 
+// Allow only Admin users
+const verifyAdmin = (req, res, next) => {
+  if (!req.user || req.user.role !== "Admin") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied. Admin permission required",
+    });
+  }
+
+  next();
+};
+
+// Export both middlewares
 module.exports = verifyToken;
+module.exports.verifyAdmin = verifyAdmin;

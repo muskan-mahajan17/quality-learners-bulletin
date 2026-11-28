@@ -6,7 +6,10 @@ const {
   getDashboardStats,
 } = require("../controllers/dashboardController");
 
-// Get dashboard statistics
-router.get("/stats", getDashboardStats);
+const verifyToken = require("../middleware/authMiddleware");
+const { verifyAdmin } = require("../middleware/authMiddleware");
+
+// Get dashboard statistics - Admin only
+router.get("/stats", verifyToken, verifyAdmin, getDashboardStats);
 
 module.exports = router;
