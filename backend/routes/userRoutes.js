@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const router = express.Router();
@@ -11,19 +12,21 @@ const {
 } = require("../controllers/userController");
 
 const verifyToken = require("../middleware/authMiddleware");
-//update user status
-router.patch("/:id/status", updateUserStatus);
+const { verifyAdmin } = require("../middleware/authMiddleware");
 
-// Update user
-router.put("/:id", updateUser);
+// Update user status - Admin only
+router.patch("/:id/status", verifyToken, verifyAdmin, updateUserStatus);
 
-// Get user by ID
-router.get("/:id", getUserById);
+// Update user - Admin only
+router.put("/:id", verifyToken, verifyAdmin, updateUser);
 
-// Create new user
-router.post("/", createUser);
+// Get user by ID - Admin only
+router.get("/:id", verifyToken, verifyAdmin, getUserById);
 
-// Get all users
-router.get("/", verifyToken, getAllUsers);
+// Create new user - Admin only
+router.post("/", verifyToken, verifyAdmin, createUser);
+
+// Get all users - Admin only
+router.get("/", verifyToken, verifyAdmin, getAllUsers);
 
 module.exports = router;

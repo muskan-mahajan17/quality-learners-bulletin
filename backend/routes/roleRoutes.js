@@ -10,19 +10,22 @@ const {
   deleteRole,
 } = require("../controllers/roleController");
 
-// Create a new role
-router.post("/", createRole);
+const verifyToken = require("../middleware/authMiddleware");
+const { verifyAdmin } = require("../middleware/authMiddleware");
 
-// Get all roles
-router.get("/", getAllRoles);
+// Create a new role - Admin only
+router.post("/", verifyToken, verifyAdmin, createRole);
 
-// Get a role by ID
-router.get("/:id", getRoleById);
+// Get all roles - Admin only
+router.get("/", verifyToken, verifyAdmin, getAllRoles);
 
-// Update a role
-router.put("/:id", updateRole);
+// Get a role by ID - Admin only
+router.get("/:id", verifyToken, verifyAdmin, getRoleById);
 
-// Delete a role
-router.delete("/:id", deleteRole);
+// Update a role - Admin only
+router.put("/:id", verifyToken, verifyAdmin, updateRole);
+
+// Delete a role - Admin only
+router.delete("/:id", verifyToken, verifyAdmin, deleteRole);
 
 module.exports = router;

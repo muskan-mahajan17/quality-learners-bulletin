@@ -10,19 +10,22 @@ const {
   deletePermission,
 } = require("../controllers/permissionController");
 
-// Create a new permission
-router.post("/", createPermission);
+const verifyToken = require("../middleware/authMiddleware");
+const { verifyAdmin } = require("../middleware/authMiddleware");
 
-// Get all permissions
-router.get("/", getAllPermissions);
+// Create a new permission - Admin only
+router.post("/", verifyToken, verifyAdmin, createPermission);
 
-// Get a permission by ID
-router.get("/:id", getPermissionById);
+// Get all permissions - Admin only
+router.get("/", verifyToken, verifyAdmin, getAllPermissions);
 
-// Update a permission
-router.put("/:id", updatePermission);
+// Get a permission by ID - Admin only
+router.get("/:id", verifyToken, verifyAdmin, getPermissionById);
 
-// Delete a permission
-router.delete("/:id", deletePermission);
+// Update a permission - Admin only
+router.put("/:id", verifyToken, verifyAdmin, updatePermission);
+
+// Delete a permission - Admin only
+router.delete("/:id", verifyToken, verifyAdmin, deletePermission);
 
 module.exports = router;
