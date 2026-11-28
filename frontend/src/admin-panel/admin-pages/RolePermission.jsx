@@ -92,24 +92,142 @@ const modules = [
   { key: "reports", label: "Reports & Analytics" },
 ];
 
-function RolePermission() {
-  const [roles, setRoles] = useState(initialRoles);
-  const [selectedRole, setSelectedRole] = useState(
-    "System Administrator"
+// Get login token
+const getToken = () => {
+  return (
+    localStorage.getItem("token") ||
+    sessionStorage.getItem("token")
   );
+};
 
+// Headers for API requests
+const getHeaders = () => {
+  const token = getToken();
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+};
+
+// Read API response safely
+const readResponse = async (response) => {
+  const text = await response.text();
+
+  let data;
+
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(
+      `Server response is not valid JSON. Status: ${response.status}`
+    );
+  }
+
+  if (!response.ok || data.success === false) {
+    throw new Error(
+      data.message || `Request failed: ${response.status}`
+    );
+  }
+
+  return data;
+};
+
+function RolePermission() {
+  const [roles, setRoles] = useState([]);
+  const [permissions, setPermissions] = useState([]);
+
+  const [selectedRole, setSelectedRole] = useState("");
+
+  const [selectedPermissions, setSelectedPermissions] =
+    useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  // Load roles and permissions from backend
+  useEffect(() => {
+    const fetchInitialData = async () => {
+      try {
+        setLoading(true);
+        setMessage("");
+
+        if (!getToken()) {
+          throw new Error("Please login again. Token not found.");
+        }
+
+        const [rolesResponse, permissionsResponse] =
+          await Promise.all([
+            fetch(`${API_URL}/roles`, {
+              headers: getHeaders(),
+            }),
+            fetch(`${API_URL}/permissions`, {
+              headers: getHeaders(),
+            }),
+          ]);
+
+        const rolesData = await readResponse(rolesResponse);
+        const permissionsData = await readResponse(
+          permissionsResponse
+        );
+
+        const rolesList = rolesData.roles || [];
+        const permissionsList =
+          permissionsData.permissions || [];
+
+        setRoles(rolesList);
+        setPermissions(permissionsList);
+
+        if (rolesList.length > 0) {
+          setSelectedRole(String(rolesList[0].id));
+        }
+      } catch (error) {
+        setMessage(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchInitialData();
+  }, []);
+
+  // Load permissions whenever selected role changes
+  useEffect(() => {
+    if (!selectedRole) {
+      setSelectedPermissions([]);
+      return;
+    }
+
+    const fetchRolePermissions = async () => {
+      try {
+        setMessage("");
+
+        const response = await fetch(
+          `${API_URL}/roles/${selectedRole}/permissions`,
+          {
+            headers: getHeaders(),
+          }
+        );
+
+        const data = await readResponse(response);
+
+        setSelectedPermissions(
+          (data.permissionIds || []).map(Number)
+        );
+      } catch (error) {
+        setSelectedPermissions([]);
+        setMessage(error.message);
+      }
+    };
+
+    fetchRolePermissions();
+  }, [selectedRole]);
+
+  // Get currently selected role
   const currentRole = roles.find(
     (role) => String(role.id) === selectedRole
   );
-
-  // Handle permission checkbox changes
-  const handlePermissionChange = (permissionId) => {
-    setSelectedPermissions((previousPermissions) =>
-      previousPermissions.includes(permissionId)
-        ? previousPermissions.filter((id) => id !== permissionId)
-        : [...previousPermissions, permissionId]
-    );
-  };
 
   // Check whether a module is allowed
   const isPermissionAllowed = (moduleKey) => {
@@ -118,7 +236,7 @@ function RolePermission() {
     );
 
     return permission
-      ? selectedPermissions.includes(permission.id)
+      ? selectedPermissions.includes(Number(permission.id))
       : false;
   };
 
@@ -127,7 +245,20 @@ function RolePermission() {
     isPermissionAllowed(module.key)
   ).length;
 
-  // Save selected permissions
+  // Handle checkbox changes
+  const handlePermissionChange = (permissionId) => {
+    const id = Number(permissionId);
+
+    setSelectedPermissions((previousPermissions) =>
+      previousPermissions.includes(id)
+        ? previousPermissions.filter(
+            (item) => item !== id
+          )
+        : [...previousPermissions, id]
+    );
+  };
+
+  // Save permissions to database
   const handleSavePermissions = async () => {
     if (!selectedRole) {
       setMessage("Please select a role.");
@@ -149,15 +280,11 @@ function RolePermission() {
         }
       );
 
-      const data = await response.json();
+      const data = await readResponse(response);
 
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Failed to save permissions"
-        );
-      }
-
-      setMessage("Permissions saved successfully!");
+      setMessage(
+        data.message || "Permissions saved successfully!"
+      );
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -165,6 +292,7 @@ function RolePermission() {
     }
   };
 
+  // Loading screen
   if (loading) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
@@ -175,6 +303,7 @@ function RolePermission() {
 
   return (
     <div className="space-y-6">
+      {/* Page heading */}
       <div>
         <h2 className="text-2xl font-bold text-slate-800">
           Role Permissions
@@ -185,6 +314,7 @@ function RolePermission() {
         </p>
       </div>
 
+      {/* Message */}
       {message && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
           {message}
@@ -197,34 +327,40 @@ function RolePermission() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+
+          {/* Available Roles */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 font-bold text-slate-800">
               Available Roles
             </h3>
 
-          <div className="space-y-2">
-            {roles.map((role) => (
-              <button
-                key={role.name}
-                onClick={() => setSelectedRole(role.name)}
-                className={`w-full rounded-lg border p-4 text-left transition ${
-                  selectedRole === role.name
-                    ? "border-cyan-500 bg-cyan-50"
-                    : "border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <p className="font-semibold text-slate-800">
-                  {role.name}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {role.description}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
+            <div className="space-y-2">
+              {roles.map((role) => (
+                <button
+                  key={role.id}
+                  onClick={() => setSelectedRole(String(role.id))}
+                  className={`w-full rounded-lg border p-4 text-left transition ${
+                    selectedRole === String(role.id)
+                      ? "border-cyan-500 bg-cyan-50"
+                      : "border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <p className="font-semibold text-slate-800">
+                    {role.role_name}
+                  </p>
 
+                  <p className="mt-1 text-xs text-slate-500">
+                    {role.description}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Permission Section */}
           <div className="space-y-5 lg:col-span-2">
+
+            {/* Selected Role */}
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
@@ -253,6 +389,7 @@ function RolePermission() {
               </div>
             </div>
 
+            {/* Module Permissions */}
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 p-5">
                 <h3 className="font-bold text-slate-800">
@@ -295,11 +432,11 @@ function RolePermission() {
                         checked={
                           permission
                             ? selectedPermissions.includes(
-                                permission.id
+                                Number(permission.id)
                               )
                             : false
                         }
-                        disabled={!permission}
+                        disabled={!permission || saving}
                         onChange={() =>
                           handlePermissionChange(permission.id)
                         }
@@ -311,13 +448,16 @@ function RolePermission() {
               </div>
             </div>
 
+            {/* Save Button */}
             <div className="flex justify-end">
               <button
                 onClick={handleSavePermissions}
-                disabled={saving}
+                disabled={saving || !selectedRole}
                 className="rounded-lg bg-cyan-600 px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {saving ? "Saving..." : "Save Permissions"}
+                {saving
+                  ? "Saving..."
+                  : "Save Permissions"}
               </button>
             </div>
           </div>
