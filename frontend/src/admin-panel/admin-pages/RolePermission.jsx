@@ -1,87 +1,7 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const initialRoles = [
-  {
-    name: "System Administrator",
-    description: "Complete system access",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: true,
-      editorial: true,
-      publishing: true,
-      userManagement: true,
-      reports: true,
-    },
-  },
-  {
-    name: "Editor-in-Chief",
-    description: "Editorial leadership and final approval",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: true,
-      editorial: true,
-      publishing: true,
-      userManagement: false,
-      reports: true,
-    },
-  },
-  {
-    name: "Editor",
-    description: "Article review and editorial management",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: true,
-      editorial: true,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-  {
-    name: "Author",
-    description: "Submit and manage own articles",
-    permissions: {
-      dashboard: true,
-      bulletin: false,
-      articles: true,
-      editorial: false,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-  {
-    name: "Reviewer",
-    description: "Review assigned articles",
-    permissions: {
-      dashboard: true,
-      bulletin: false,
-      articles: true,
-      editorial: false,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-  {
-    name: "Reader",
-    description: "Access published learning content",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: false,
-      editorial: false,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-];
-
+// Backend API URL
 const API_URL = "http://localhost:5000/api";
 
 // Available modules
@@ -95,31 +15,62 @@ const modules = [
   { key: "reports", label: "Reports & Analytics" },
 ];
 
-function RolePermission() {
-  const [roles, setRoles] = useState(initialRoles);
-  const [selectedRole, setSelectedRole] = useState(
-    "System Administrator"
-  );
-
-<<<<<<<<< Temporary merge branch 1
-=========
-  // Get authentication token
-  const getToken = () =>
+// Get authentication token
+const getToken = () => {
+  return (
     localStorage.getItem("token") ||
-    sessionStorage.getItem("token");
+    sessionStorage.getItem("token")
+  );
+};
 
-  // Common API headers
-  const getHeaders = () => ({
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${getToken()}`,
-  });
+// Common API headers
+const getHeaders = () => ({
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${getToken()}`,
+});
 
-  // Fetch roles and permissions
+// Safely read API response
+const readResponse = async (response) => {
+  const text = await response.text();
+
+  let data;
+
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(
+      `Invalid server response. Status: ${response.status}`
+    );
+  }
+
+  if (!response.ok || data.success === false) {
+    throw new Error(
+      data.message || `Request failed: ${response.status}`
+    );
+  }
+
+  return data;
+};
+
+function RolePermission() {
+  const [roles, setRoles] = useState([]);
+  const [permissions, setPermissions] = useState([]);
+  const [selectedRole, setSelectedRole] = useState("");
+  const [selectedPermissions, setSelectedPermissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  // Load all roles and permissions
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
         setLoading(true);
         setMessage("");
+
+        if (!getToken()) {
+          throw new Error("Login token not found. Please login again.");
+        }
 
         const [rolesResponse, permissionsResponse] =
           await Promise.all([
@@ -131,26 +82,20 @@ function RolePermission() {
             }),
           ]);
 
-        const rolesData = await rolesResponse.json();
-        const permissionsData = await permissionsResponse.json();
+        const rolesData = await readResponse(rolesResponse);
+        const permissionsData = await readResponse(
+          permissionsResponse
+        );
 
-        if (!rolesResponse.ok || !rolesData.success) {
-          throw new Error(
-            rolesData.message || "Failed to fetch roles"
-          );
-        }
+        const rolesList = rolesData.roles || [];
+        const permissionsList =
+          permissionsData.permissions || [];
 
-        if (!permissionsResponse.ok || !permissionsData.success) {
-          throw new Error(
-            permissionsData.message || "Failed to fetch permissions"
-          );
-        }
+        setRoles(rolesList);
+        setPermissions(permissionsList);
 
-        setRoles(rolesData.roles || []);
-        setPermissions(permissionsData.permissions || []);
-
-        if (rolesData.roles?.length > 0) {
-          setSelectedRole(String(rolesData.roles[0].id));
+        if (rolesList.length > 0) {
+          setSelectedRole(String(rolesList[0].id));
         }
       } catch (error) {
         setMessage(error.message);
@@ -162,12 +107,14 @@ function RolePermission() {
     fetchInitialData();
   }, []);
 
-  // Fetch permissions assigned to selected role
+  // Load permissions for selected role
   useEffect(() => {
     if (!selectedRole) {
       setSelectedPermissions([]);
       return;
     }
+
+    let isActive = true;
 
     const fetchRolePermissions = async () => {
       try {
@@ -180,26 +127,29 @@ function RolePermission() {
           }
         );
 
-        const data = await response.json();
+        const data = await readResponse(response);
 
-        if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Failed to fetch role permissions"
+        if (isActive) {
+          setSelectedPermissions(
+            (data.permissionIds || []).map(Number)
           );
         }
-
-        setSelectedPermissions(data.permissionIds || []);
       } catch (error) {
-        setSelectedPermissions([]);
-        setMessage(error.message);
+        if (isActive) {
+          setSelectedPermissions([]);
+          setMessage(error.message);
+        }
       }
     };
 
     fetchRolePermissions();
+
+    return () => {
+      isActive = false;
+    };
   }, [selectedRole]);
 
-  // Get currently selected role
->>>>>>>>> Temporary merge branch 2
+  // Get selected role details
   const currentRole = roles.find(
     (role) => String(role.id) === selectedRole
   );
