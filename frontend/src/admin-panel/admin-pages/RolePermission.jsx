@@ -1,87 +1,10 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const initialRoles = [
-  {
-    name: "System Administrator",
-    description: "Complete system access",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: true,
-      editorial: true,
-      publishing: true,
-      userManagement: true,
-      reports: true,
-    },
-  },
-  {
-    name: "Editor-in-Chief",
-    description: "Editorial leadership and final approval",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: true,
-      editorial: true,
-      publishing: true,
-      userManagement: false,
-      reports: true,
-    },
-  },
-  {
-    name: "Editor",
-    description: "Article review and editorial management",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: true,
-      editorial: true,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-  {
-    name: "Author",
-    description: "Submit and manage own articles",
-    permissions: {
-      dashboard: true,
-      bulletin: false,
-      articles: true,
-      editorial: false,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-  {
-    name: "Reviewer",
-    description: "Review assigned articles",
-    permissions: {
-      dashboard: true,
-      bulletin: false,
-      articles: true,
-      editorial: false,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-  {
-    name: "Reader",
-    description: "Access published learning content",
-    permissions: {
-      dashboard: true,
-      bulletin: true,
-      articles: false,
-      editorial: false,
-      publishing: false,
-      userManagement: false,
-      reports: false,
-    },
-  },
-];
+// Backend API URL
+const API_URL = "http://localhost:5000/api";
 
+// Available modules
 const modules = [
   { key: "dashboard", label: "Dashboard" },
   { key: "bulletin", label: "Bulletin Management" },
@@ -92,7 +15,7 @@ const modules = [
   { key: "reports", label: "Reports & Analytics" },
 ];
 
-// Get login token
+// Get authentication token
 const getToken = () => {
   return (
     localStorage.getItem("token") ||
@@ -100,17 +23,13 @@ const getToken = () => {
   );
 };
 
-// Headers for API requests
-const getHeaders = () => {
-  const token = getToken();
+// Common API headers
+const getHeaders = () => ({
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${getToken()}`,
+});
 
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
-};
-
-// Read API response safely
+// Safely read API response
 const readResponse = async (response) => {
   const text = await response.text();
 
@@ -120,7 +39,7 @@ const readResponse = async (response) => {
     data = JSON.parse(text);
   } catch {
     throw new Error(
-      `Server response is not valid JSON. Status: ${response.status}`
+      `Invalid server response. Status: ${response.status}`
     );
   }
 
@@ -136,17 +55,13 @@ const readResponse = async (response) => {
 function RolePermission() {
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
-
   const [selectedRole, setSelectedRole] = useState("");
-
-  const [selectedPermissions, setSelectedPermissions] =
-    useState([]);
-
+  const [selectedPermissions, setSelectedPermissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Load roles and permissions from backend
+  // Load all roles and permissions
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
@@ -154,7 +69,7 @@ function RolePermission() {
         setMessage("");
 
         if (!getToken()) {
-          throw new Error("Please login again. Token not found.");
+          throw new Error("Login token not found. Please login again.");
         }
 
         const [rolesResponse, permissionsResponse] =
@@ -192,12 +107,14 @@ function RolePermission() {
     fetchInitialData();
   }, []);
 
-  // Load permissions whenever selected role changes
+  // Load permissions for selected role
   useEffect(() => {
     if (!selectedRole) {
       setSelectedPermissions([]);
       return;
     }
+
+    let isActive = true;
 
     const fetchRolePermissions = async () => {
       try {
@@ -212,24 +129,33 @@ function RolePermission() {
 
         const data = await readResponse(response);
 
-        setSelectedPermissions(
-          (data.permissionIds || []).map(Number)
-        );
+        if (isActive) {
+          setSelectedPermissions(
+            (data.permissionIds || []).map(Number)
+          );
+        }
       } catch (error) {
-        setSelectedPermissions([]);
-        setMessage(error.message);
+        if (isActive) {
+          setSelectedPermissions([]);
+          setMessage(error.message);
+        }
       }
     };
 
     fetchRolePermissions();
+
+    return () => {
+      isActive = false;
+    };
   }, [selectedRole]);
 
   // Get currently selected role
+>>>>>>>>> Temporary merge branch 2
   const currentRole = roles.find(
     (role) => String(role.id) === selectedRole
   );
 
-  // Check whether a module is allowed
+  // Check module permission
   const isPermissionAllowed = (moduleKey) => {
     const permission = permissions.find(
       (item) => item.permission_name === moduleKey
@@ -249,16 +175,14 @@ function RolePermission() {
   const handlePermissionChange = (permissionId) => {
     const id = Number(permissionId);
 
-    setSelectedPermissions((previousPermissions) =>
-      previousPermissions.includes(id)
-        ? previousPermissions.filter(
-            (item) => item !== id
-          )
-        : [...previousPermissions, id]
+    setSelectedPermissions((previous) =>
+      previous.includes(id)
+        ? previous.filter((item) => item !== id)
+        : [...previous, id]
     );
   };
 
-  // Save permissions to database
+  // Save permissions
   const handleSavePermissions = async () => {
     if (!selectedRole) {
       setMessage("Please select a role.");
@@ -303,7 +227,8 @@ function RolePermission() {
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
+
+      {/* Page Heading */}
       <div>
         <h2 className="text-2xl font-bold text-slate-800">
           Role Permissions
@@ -314,7 +239,7 @@ function RolePermission() {
         </p>
       </div>
 
-      {/* Message */}
+      {/* API Message */}
       {message && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
           {message}
@@ -455,11 +380,10 @@ function RolePermission() {
                 disabled={saving || !selectedRole}
                 className="rounded-lg bg-cyan-600 px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {saving
-                  ? "Saving..."
-                  : "Save Permissions"}
+                {saving ? "Saving..." : "Save Permissions"}
               </button>
             </div>
+
           </div>
         </div>
       )}
