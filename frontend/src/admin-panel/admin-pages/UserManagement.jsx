@@ -1,5 +1,6 @@
 
 import { useMemo, useState } from "react";
+import { createUser, updateUserStatus } from "../../services/api";
 
 function UserManagement({ users, setUsers, activePage }) {
 const [search, setSearch] = useState("");
@@ -56,11 +57,14 @@ const filteredUsers = useMemo(() => {
     });
   };
 
-  const handleCreateUser = (e) => {
-    e.preventDefault();
+  const handleCreateUser = async (e) => {
+  e.preventDefault();
+
+  try {
+    const data = await createUser(formData);
 
     const newUser = {
-      id: Date.now(),
+      id: data.userId,
       username: formData.username,
       fullName: formData.fullName,
       email: formData.email,
@@ -69,7 +73,7 @@ const filteredUsers = useMemo(() => {
       status: "Active",
     };
 
-    setUsers((previousUsers) => [...previousUsers, newUser]);
+    setUsers((previousUsers) => [newUser, ...previousUsers]);
 
     setFormData({
       username: "",
@@ -81,20 +85,34 @@ const filteredUsers = useMemo(() => {
     });
 
     setShowForm(false);
-  };
+    alert("User created successfully!");
+  } catch (error) {
+    alert(error.message || "Failed to create user");
+  }
+};
 
-  const toggleStatus = (userId) => {
+const toggleStatus = async (userId) => {
+  const user = users.find((item) => item.id === userId);
+
+  if (!user) return;
+
+  const newStatus =
+    user.status === "Active" ? "Inactive" : "Active";
+
+  try {
+    await updateUserStatus(userId, newStatus);
+
     setUsers((previousUsers) =>
-      previousUsers.map((user) =>
-        user.id === userId
-          ? {
-              ...user,
-              status: user.status === "Active" ? "Inactive" : "Active",
-            }
-          : user
+      previousUsers.map((item) =>
+        item.id === userId
+          ? { ...item, status: newStatus }
+          : item
       )
     );
-  };
+  } catch (error) {
+    alert(error.message || "Failed to update user status");
+  }
+};
 
   const activeCount = users.filter(
     (user) => user.status === "Active"
