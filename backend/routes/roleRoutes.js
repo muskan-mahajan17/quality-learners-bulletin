@@ -22,10 +22,20 @@ router.post("/", verifyToken, verifyAdmin, createRole);
 router.get("/", verifyToken, verifyAdmin, getAllRoles);
 
 // Assign permissions to a role - Admin only
-router.put("/:id/permissions", verifyToken, verifyAdmin, assignRolePermissions);
+router.put(
+  "/:id/permissions",
+  verifyToken,
+  verifyAdmin,
+  assignRolePermissions
+);
 
 // Get permissions assigned to a role - Admin only
-router.get("/:id/permissions", verifyToken, verifyAdmin, getRolePermissions);
+router.get(
+  "/:id/permissions",
+  verifyToken,
+  verifyAdmin,
+  getRolePermissions
+);
 
 // Get a role by ID - Admin only
 router.get("/:id", verifyToken, verifyAdmin, getRoleById);
