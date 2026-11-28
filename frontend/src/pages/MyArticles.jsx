@@ -179,7 +179,9 @@ function getNextArticleRef(articles) {
 }
 
 function MyArticles({ role }) {
-  const [articles, setArticles] = useState(initialArticles);
+  const [articles, setArticles] = useState([]);
+  const [loadingArticles, setLoadingArticles] = useState(true);
+  const [articleError, setArticleError] = useState("");
 
   const [search, setSearch] = useState("");
   const [issueFilter, setIssueFilter] = useState("");
@@ -246,16 +248,51 @@ function MyArticles({ role }) {
     }
   }, [showArticleForm]);
 
+  // Fetch articles from backend API
+useEffect(() => {
+  const fetchArticles = async () => {
+    try {
+      setLoadingArticles(true);
+      setArticleError("");
+
+      const response = await fetch("http://localhost:5000/api/articles");
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to fetch articles");
+      }
+
+      const formattedArticles = result.articles.map((article) => ({
+        id: article.id,
+        title: article.title || "",
+        ref: `ART-${String(article.id).padStart(3, "0")}`,
+        author: article.author || "—",
+        bulletin: article.bulletin || "—",
+        status: article.status || "Draft",
+        revision: 0,
+        category: article.category || "—",
+      }));
+
+      setArticles(formattedArticles);
+    } catch (error) {
+      setArticleError(error.message);
+    } finally {
+      setLoadingArticles(false);
+    }
+  };
+
+  fetchArticles();
+}, []);
+
   const filteredArticles = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     let result = articles.filter((article) => {
       const matchesSearch =
-        !query ||
-        article.title.toLowerCase().includes(query) ||
-        article.author.toLowerCase().includes(query) ||
-        article.ref.toLowerCase().includes(query);
-
+          !query ||
+          (article.title || "").toLowerCase().includes(query) ||
+          (article.author || "").toLowerCase().includes(query) ||
+          (article.ref || "").toLowerCase().includes(query);
       const matchesIssue =
         !issueFilter || article.bulletin === issueFilter;
 
