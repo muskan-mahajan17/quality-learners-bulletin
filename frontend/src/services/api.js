@@ -2,14 +2,25 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
+// Login ka token sessionStorage ya localStorage se lena
+const getToken = () => {
+  return (
+    sessionStorage.getItem("token") ||
+    localStorage.getItem("token")
+  );
+};
+
 // Common API request function
 const apiRequest = async (endpoint, options = {}) => {
+  const token = getToken();
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
-    ...options,
   });
 
   const data = await response.json();
@@ -22,8 +33,7 @@ const apiRequest = async (endpoint, options = {}) => {
 };
 
 // Article APIs
-export const getArticles = () =>
-  apiRequest("/articles");
+export const getArticles = () => apiRequest("/articles");
 
 export const getArticleById = (id) =>
   apiRequest(`/articles/${id}`);
@@ -43,4 +53,20 @@ export const updateArticle = (id, articleData) =>
 export const deleteArticle = (id) =>
   apiRequest(`/articles/${id}`, {
     method: "DELETE",
+  });
+
+// Admin User APIs
+export const getAllUsers = () =>
+  apiRequest("/users");
+
+export const createUser = (userData) =>
+  apiRequest("/users", {
+    method: "POST",
+    body: JSON.stringify(userData),
+  });
+
+export const updateUserStatus = (id, status) =>
+  apiRequest(`/users/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
   });
