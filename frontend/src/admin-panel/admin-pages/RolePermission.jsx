@@ -1,8 +1,6 @@
 
 import { useEffect, useState } from "react";
 
-const API_URL = "http://localhost:5000/api";
-
 const modules = [
   { key: "dashboard", label: "Dashboard" },
   { key: "bulletin", label: "Bulletin Management" },
@@ -57,26 +55,32 @@ const readResponse = async (response) => {
 function RolePermission() {
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
-
   const [selectedRole, setSelectedRole] = useState("");
-
-  const [selectedPermissions, setSelectedPermissions] =
-    useState([]);
-
+  const [selectedPermissions, setSelectedPermissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Load roles and permissions from backend
+  // Get authentication token
+  const getToken = () => {
+    return (
+      localStorage.getItem("token") ||
+      sessionStorage.getItem("token")
+    );
+  };
+
+  // Common API headers
+  const getHeaders = () => ({
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${getToken()}`,
+  });
+
+  // Fetch roles and permissions
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
         setLoading(true);
         setMessage("");
-
-        if (!getToken()) {
-          throw new Error("Please login again. Token not found.");
-        }
 
         const [rolesResponse, permissionsResponse] =
           await Promise.all([
@@ -88,20 +92,26 @@ function RolePermission() {
             }),
           ]);
 
-        const rolesData = await readResponse(rolesResponse);
-        const permissionsData = await readResponse(
-          permissionsResponse
-        );
+        const rolesData = await rolesResponse.json();
+        const permissionsData = await permissionsResponse.json();
 
-        const rolesList = rolesData.roles || [];
-        const permissionsList =
-          permissionsData.permissions || [];
+        if (!rolesResponse.ok || !rolesData.success) {
+          throw new Error(
+            rolesData.message || "Failed to fetch roles"
+          );
+        }
 
-        setRoles(rolesList);
-        setPermissions(permissionsList);
+        if (!permissionsResponse.ok || !permissionsData.success) {
+          throw new Error(
+            permissionsData.message || "Failed to fetch permissions"
+          );
+        }
 
-        if (rolesList.length > 0) {
-          setSelectedRole(String(rolesList[0].id));
+        setRoles(rolesData.roles || []);
+        setPermissions(permissionsData.permissions || []);
+
+        if (rolesData.roles?.length > 0) {
+          setSelectedRole(String(rolesData.roles[0].id));
         }
       } catch (error) {
         setMessage(error.message);
@@ -113,7 +123,7 @@ function RolePermission() {
     fetchInitialData();
   }, []);
 
-  // Load permissions whenever selected role changes
+  // Fetch permissions assigned to selected role
   useEffect(() => {
     if (!selectedRole) {
       setSelectedPermissions([]);
@@ -131,11 +141,15 @@ function RolePermission() {
           }
         );
 
-        const data = await readResponse(response);
+        const data = await response.json();
 
-        setSelectedPermissions(
-          (data.permissionIds || []).map(Number)
-        );
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Failed to fetch role permissions"
+          );
+        }
+
+        setSelectedPermissions(data.permissionIds || []);
       } catch (error) {
         setSelectedPermissions([]);
         setMessage(error.message);
@@ -259,10 +273,7 @@ function RolePermission() {
               {roles.map((role) => (
                 <button
                   key={role.id}
-                  onClick={() => {
-                    setSelectedRole(String(role.id));
-                    setMessage("");
-                  }}
+                  onClick={() => setSelectedRole(String(role.id))}
                   className={`w-full rounded-lg border p-4 text-left transition ${
                     selectedRole === String(role.id)
                       ? "border-cyan-500 bg-cyan-50"
