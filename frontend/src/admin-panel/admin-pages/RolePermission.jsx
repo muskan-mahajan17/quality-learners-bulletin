@@ -1,6 +1,8 @@
 
 import { useEffect, useState } from "react";
 
+const API_URL = "http://localhost:5000/api";
+
 const modules = [
   { key: "dashboard", label: "Dashboard" },
   { key: "bulletin", label: "Bulletin Management" },
@@ -10,8 +12,6 @@ const modules = [
   { key: "userManagement", label: "User Management" },
   { key: "reports", label: "Reports & Analytics" },
 ];
-
-const API_URL = "http://localhost:5000/api";
 
 function RolePermission() {
   const [roles, setRoles] = useState([]);
@@ -23,12 +23,9 @@ function RolePermission() {
   const [message, setMessage] = useState("");
 
   // Get authentication token
-  const getToken = () => {
-    return (
-      localStorage.getItem("token") ||
-      sessionStorage.getItem("token")
-    );
-  };
+  const getToken = () =>
+    localStorage.getItem("token") ||
+    sessionStorage.getItem("token");
 
   // Common API headers
   const getHeaders = () => ({
@@ -129,9 +126,7 @@ function RolePermission() {
   const handlePermissionChange = (permissionId) => {
     setSelectedPermissions((previousPermissions) =>
       previousPermissions.includes(permissionId)
-        ? previousPermissions.filter(
-            (id) => id !== permissionId
-          )
+        ? previousPermissions.filter((id) => id !== permissionId)
         : [...previousPermissions, permissionId]
     );
   };
@@ -204,6 +199,7 @@ function RolePermission() {
         <h2 className="text-2xl font-bold text-slate-800">
           Role Permissions
         </h2>
+
         <p className="mt-1 text-sm text-slate-500">
           Manage module access and permissions for different user roles.
         </p>
