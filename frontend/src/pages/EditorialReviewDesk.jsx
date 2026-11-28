@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 const checks = [
   "Article format and structure verified",
@@ -258,8 +258,172 @@ export default function EditorialReviewDesk() {
   const [decisionNote, setDecisionNote] = useState("");
   const [deferIssue, setDeferIssue] = useState("");
   const [reviewer, setReviewer] = useState("");
+  const [reviewerEmail, setReviewerEmail] = useState("");
   const [versionCompare, setVersionCompare] = useState(false);
   const [notice, setNotice] = useState("");
+
+
+  useEffect(() => {
+    const loadEditorialData = async () => {
+      try {
+        const [articlesRes, submissionsRes, workflowsRes] =
+          await Promise.all([
+            fetch("http://localhost:5000/api/articles"),
+            fetch("http://localhost:5000/api/submissions"),
+            fetch("http://localhost:5000/api/editorial-workflows"),
+          ]);
+
+        if (!articlesRes.ok || !submissionsRes.ok || !workflowsRes.ok) {
+          throw new Error("Failed to fetch backend data");
+        }
+
+        const articlesData = await articlesRes.json();
+        const submissionsData = await submissionsRes.json();
+        const workflowsData = await workflowsRes.json();
+
+        const articleRecords = articlesData.articles || [];
+        const submissionRecords = submissionsData.submissions || [];
+        const workflowRecords = workflowsData.workflows || [];
+
+        // Latest workflow record for each submission
+        const workflowMap = new Map();
+
+        workflowRecords
+          .sort(
+            (a, b) =>
+              new Date(b.updated_at) - new Date(a.updated_at)
+          )
+          .forEach((workflow) => {
+            if (!workflowMap.has(Number(workflow.submission_id))) {
+              workflowMap.set(
+                Number(workflow.submission_id),
+                workflow
+              );
+            }
+          });
+
+        const normalizedArticles = submissionRecords.map((submission) => {
+          const article = articleRecords.find(
+            (item) => Number(item.id) === Number(submission.article_id)
+          );
+
+          const workflow = workflowMap.get(Number(submission.id));
+
+          let editorialStatus = "Submitted";
+
+          if (workflow?.eic_status === "Approved") {
+            editorialStatus = "Accepted";
+          } else if (workflow?.eic_status === "Rejected") {
+            editorialStatus = "Rejected";
+          } else if (workflow?.review_status === "Approved") {
+            editorialStatus = "Awaiting Editor-in-Chief Decision";
+          } else if (submission.status === "Under Review") {
+            editorialStatus = "Under Editorial Screening";
+          }
+
+          const references = Array.isArray(article?.reference_list)
+            ? article.reference_list.join("\n")
+            : article?.reference_list || "";
+
+          const submittedDate = submission.created_at
+            ? new Date(submission.created_at)
+            : new Date();
+
+          const comments = [];
+
+          if (workflow?.reviewer_comments) {
+            comments.push({
+              id: `review-${workflow.id}`,
+              version: 1,
+              section: "Reviewer feedback",
+              quote: "",
+              note: workflow.reviewer_comments,
+              by: workflow.reviewer_name || "Reviewer",
+              date: new Date(workflow.updated_at).toLocaleString("en-IN"),
+              resolved: workflow.review_status === "Approved",
+            });
+          }
+
+          if (workflow?.eic_comments) {
+            comments.push({
+              id: `eic-${workflow.id}`,
+              version: 1,
+              section: "Editor-in-Chief feedback",
+              quote: "",
+              note: workflow.eic_comments,
+              by: "Editor-in-Chief",
+              date: new Date(workflow.updated_at).toLocaleString("en-IN"),
+              resolved: workflow.eic_status === "Approved",
+            });
+          }
+
+          const history = [
+            {
+              action: "Article submitted",
+              by: submission.submitted_by || "Contributor",
+              date: submittedDate.toLocaleString("en-IN"),
+            },
+          ];
+
+          if (workflow) {
+            history.push({
+              action: `Reviewer status: ${workflow.review_status}`,
+              by: workflow.reviewer_name || "Reviewer",
+              date: new Date(workflow.updated_at).toLocaleString("en-IN"),
+            });
+
+            history.push({
+              action: `Editor-in-Chief status: ${workflow.eic_status}`,
+              by: "Editor-in-Chief",
+              date: new Date(workflow.updated_at).toLocaleString("en-IN"),
+            });
+          }
+
+          const content = article?.content || "";
+
+          return {
+            submissionId: submission.id,
+            workflowId: workflow?.id || null,
+            reviewerEmail: workflow?.reviewer_email || "",
+            id: `SUB-${submission.id}`,
+            issue: "Current Bulletin",
+            title: article?.title || submission.article_title || "Untitled Article",
+            author:
+              submission.submitted_by ||
+              submission.submitted_by_email ||
+              "Contributor",
+            category: article?.category || "Uncategorized",
+            date: submittedDate.toISOString().slice(0, 10),
+            status: editorialStatus,
+            abstract: article?.abstract || "",
+            content,
+            references,
+            reviewer: workflow?.reviewer_name || "",
+            checks: [false, false, false, false, false],
+            comments,
+            history,
+            versions: [
+              {
+                version: 1,
+                content,
+                date: submittedDate.toLocaleDateString("en-IN"),
+              },
+            ],
+          };
+        });
+
+        setArticles(normalizedArticles);
+        setSelectedId(normalizedArticles[0]?.id || "");
+        setNotice("Editorial data loaded successfully from backend.");
+      } catch (error) {
+        console.error("Editorial API Error:", error);
+        setNotice("Backend data could not be loaded. Please check the server.");
+      }
+    };
+
+    loadEditorialData();
+  }, []);
+
 
   const selected = articles.find((a) => a.id === selectedId);
 
@@ -319,53 +483,155 @@ const allChecksDone = selected?.checks.every(Boolean);
     };
   }
 
-  function transition(nextStatus, action, note = "", targetRole = "") {
-    if (!selected || !authorized) {
-      setNotice("Your role is not authorized to perform this action.");
+ 
+async function transition(nextStatus, action, note = "", targetRole = "") {
+  if (!selected || !authorized) {
+    setNotice("Your role is not authorized to perform this action.");
+    return;
+  }
+
+  if (
+    ["Revision Requested", "Rejected", "Deferred"].includes(nextStatus) ||
+    action.includes("Returned") ||
+    action.includes("Further review")
+  ) {
+    if (!note.trim()) {
+      setNotice("Decision comments are required for this action.");
+      return;
+    }
+  }
+
+  if (nextStatus === "Deferred" && !deferIssue) {
+    setNotice("Please select an issue before deferring this article.");
+    return;
+  }
+
+  if (nextStatus === "Accepted") {
+    if (!allChecksDone) {
+      setNotice("All five verification checks must be completed before acceptance.");
       return;
     }
 
+    if (currentUnresolved.length > 0) {
+      setNotice("Resolve all current-version comments before acceptance.");
+      return;
+    }
+  }
+
+  try {
+    // Save reviewer approval before sending to Editor-in-Chief
+if (nextStatus === "Awaiting Editor-in-Chief Decision") {
+  if (!selected.workflowId) {
+    setNotice("Workflow ID not found. Reviewer approval cannot be saved.");
+    return;
+  }
+
+  const reviewerComments = selected.comments
+    .map((item) => item.note)
+    .filter(Boolean)
+    .join("\n");
+
+  const reviewerResponse = await fetch(
+    `http://localhost:5000/api/editorial-workflows/${selected.workflowId}/reviewer`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        review_status: "Approved",
+        reviewer_comments: reviewerComments,
+      }),
+    }
+  );
+
+  const reviewerResult = await reviewerResponse.json();
+
+  if (!reviewerResponse.ok || !reviewerResult.success) {
+    throw new Error(
+      reviewerResult.message || "Unable to save reviewer approval."
+    );
+  }
+}
+    // Save Editor-in-Chief decisions in backend
     if (
-      ["Revision Requested", "Rejected", "Deferred"].includes(nextStatus) ||
-      action.includes("Returned") ||
-      action.includes("Further review")
+      role === "chief" &&
+      ["Accepted", "Rejected"].includes(nextStatus)
     ) {
-      if (!note.trim()) {
-        setNotice("Decision comments are required for this action.");
+      if (!selected.workflowId) {
+        setNotice("Workflow ID not found. Decision cannot be saved.");
         return;
+      }
+
+      const response = await fetch(
+        `http://localhost:5000/api/editorial-workflows/${selected.workflowId}/editor-in-chief`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            eic_status: nextStatus === "Accepted" ? "Approved" : "Rejected",
+            eic_comments: note.trim(),
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to save Editor-in-Chief decision.");
       }
     }
 
-    if (nextStatus === "Deferred" && !deferIssue) {
-      setNotice("Please select an issue before deferring this article.");
-      return;
-    }
+    // Update final submission status in database
+const submissionResponse = await fetch(
+  `http://localhost:5000/api/submissions/${selected.submissionId}/status`,
+  {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      status: nextStatus === "Accepted" ? "Accepted" : "Rejected",
+    }),
+  }
+);
 
-    if (nextStatus === "Accepted") {
-      if (!allChecksDone) {
-        setNotice("All five verification checks must be completed before acceptance.");
-        return;
-      }
-      if (currentUnresolved.length > 0) {
-        setNotice("Resolve all current-version comments before acceptance.");
-        return;
-      }
-    }
+const submissionResult = await submissionResponse.json();
 
+if (!submissionResponse.ok || !submissionResult.success) {
+  throw new Error(
+    submissionResult.message || "Unable to update final submission status."
+  );
+}
+
+    // Update frontend state
     updateArticle(selected.id, (a) => {
       a.status = nextStatus;
       a.reviewer = targetRole ? roles[targetRole] : "";
+
       a.history = [
         ...a.history,
         historyEntry(action, roles[role] || "Administrator", note),
       ];
+
       return a;
     });
 
     setDecision(null);
     setDecisionNote("");
-    setNotice("Workflow updated successfully.");
+    setNotice(
+      role === "chief" && ["Accepted", "Rejected"].includes(nextStatus)
+        ? "Editor-in-Chief decision saved successfully."
+        : "Workflow updated successfully."
+    );
+  } catch (error) {
+    console.error("Workflow decision error:", error);
+    setNotice(error.message || "Unable to update workflow.");
   }
+}
+
 
   function forward() {
     if (!rule?.forward) return;
@@ -454,29 +720,114 @@ const allChecksDone = selected?.checks.every(Boolean);
     });
   }
 
-  function assignReviewer(event) {
-    event.preventDefault();
-    if (!authorized || !selected) {
-  setNotice("Your role is not authorized to assign reviewers.");
-  return;
-}
+  async function assignReviewer(event) {
+  event.preventDefault();
 
-    if (!reviewer.trim()) {
-      setNotice("Please select a reviewer.");
-      return;
+  if (!authorized || !selected) {
+    setNotice("Your role is not authorized to assign reviewers.");
+    return;
+  }
+
+  if (!reviewer.trim()) {
+    setNotice("Please enter reviewer name.");
+    return;
+  }
+
+  if (!reviewerEmail.trim()) {
+    setNotice("Please enter reviewer email.");
+    return;
+  }
+
+  if (!selected.submissionId) {
+    setNotice("Submission ID not found. Reviewer cannot be assigned.");
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      "http://localhost:5000/api/editorial-workflows",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          submission_id: selected.submissionId,
+          reviewer_name: reviewer.trim(),
+          reviewer_email: reviewerEmail.trim(),
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Reviewer assignment failed.");
     }
 
-    updateArticle(selected.id, (a) => {
-      a.reviewer = reviewer;
-      a.history = [
-        ...a.history,
-        historyEntry("Reviewer assigned", roles[role], reviewer),
-      ];
-      return a;
-    });
-
-    setNotice("Reviewer assigned successfully.");
+    // Update submission status in database
+const submissionResponse = await fetch(
+  `http://localhost:5000/api/submissions/${selected.submissionId}/status`,
+  {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      status: "Under Review",
+    }),
   }
+);
+
+const submissionResult = await submissionResponse.json();
+
+if (!submissionResponse.ok || !submissionResult.success) {
+  throw new Error(
+    submissionResult.message || "Unable to update submission status."
+  );
+}
+
+    // Latest workflow backend se fetch karo
+    const workflowResponse = await fetch(
+      "http://localhost:5000/api/editorial-workflows"
+    );
+
+    const workflowResult = await workflowResponse.json();
+
+    if (!workflowResponse.ok || !workflowResult.success) {
+      throw new Error("Reviewer assigned, but workflow refresh failed.");
+    }
+
+    const latestWorkflow = workflowResult.workflows
+      .filter(
+        (workflow) =>
+          Number(workflow.submission_id) ===
+          Number(selected.submissionId)
+      )
+      .sort((a, b) => Number(b.id) - Number(a.id))[0];
+
+    updateArticle(selected.id, (a) => ({
+      ...a,
+      workflowId: latestWorkflow?.id || a.workflowId,
+      reviewer: latestWorkflow?.reviewer_name || reviewer.trim(),
+      reviewerEmail:
+        latestWorkflow?.reviewer_email || reviewerEmail.trim(),
+      history: [
+        ...a.history,
+        historyEntry(
+          "Reviewer assigned",
+          roles[role],
+          reviewer.trim()
+        ),
+      ],
+    }));
+
+    setNotice("Reviewer assigned successfully and saved to database.");
+  } catch (error) {
+    console.error("Reviewer assignment error:", error);
+    setNotice(error.message || "Unable to assign reviewer.");
+  }
+}
 
   function requestDecision(type) {
     if (!selected || !authorized) {
@@ -835,15 +1186,24 @@ const allChecksDone = selected?.checks.every(Boolean);
                 {authorized && (
                   <div>
                     <SectionTitle>Reviewer Assignment</SectionTitle>
-                    <form onSubmit={assignReviewer} className="flex gap-2">
+                    <form onSubmit={assignReviewer} className="space-y-2">
                       <input
                         value={reviewer}
                         onChange={(e) => setReviewer(e.target.value)}
                         placeholder="Reviewer name"
-                        className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-teal-500"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-teal-500"
                       />
-                      <button className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
-                        Assign
+
+                      <input
+                        type="email"
+                        value={reviewerEmail}
+                        onChange={(e) => setReviewerEmail(e.target.value)}
+                        placeholder="Reviewer email"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-teal-500"
+                      />
+
+                      <button className="w-full rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
+                        Assign Reviewer
                       </button>
                     </form>
                   </div>
