@@ -149,7 +149,8 @@ function RolePermission() {
     };
   }, [selectedRole]);
 
-  // Get selected role details
+  // Get currently selected role
+>>>>>>>>> Temporary merge branch 2
   const currentRole = roles.find(
     (role) => String(role.id) === selectedRole
   );
@@ -262,10 +263,7 @@ function RolePermission() {
               {roles.map((role) => (
                 <button
                   key={role.id}
-                  onClick={() => {
-                    setSelectedRole(String(role.id));
-                    setMessage("");
-                  }}
+                  onClick={() => setSelectedRole(String(role.id))}
                   className={`w-full rounded-lg border p-4 text-left transition ${
                     selectedRole === String(role.id)
                       ? "border-cyan-500 bg-cyan-50"
