@@ -1,7 +1,86 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-const API_URL = "http://localhost:5000/api";
+const initialRoles = [
+  {
+    name: "System Administrator",
+    description: "Complete system access",
+    permissions: {
+      dashboard: true,
+      bulletin: true,
+      articles: true,
+      editorial: true,
+      publishing: true,
+      userManagement: true,
+      reports: true,
+    },
+  },
+  {
+    name: "Editor-in-Chief",
+    description: "Editorial leadership and final approval",
+    permissions: {
+      dashboard: true,
+      bulletin: true,
+      articles: true,
+      editorial: true,
+      publishing: true,
+      userManagement: false,
+      reports: true,
+    },
+  },
+  {
+    name: "Editor",
+    description: "Article review and editorial management",
+    permissions: {
+      dashboard: true,
+      bulletin: true,
+      articles: true,
+      editorial: true,
+      publishing: false,
+      userManagement: false,
+      reports: false,
+    },
+  },
+  {
+    name: "Author",
+    description: "Submit and manage own articles",
+    permissions: {
+      dashboard: true,
+      bulletin: false,
+      articles: true,
+      editorial: false,
+      publishing: false,
+      userManagement: false,
+      reports: false,
+    },
+  },
+  {
+    name: "Reviewer",
+    description: "Review assigned articles",
+    permissions: {
+      dashboard: true,
+      bulletin: false,
+      articles: true,
+      editorial: false,
+      publishing: false,
+      userManagement: false,
+      reports: false,
+    },
+  },
+  {
+    name: "Reader",
+    description: "Access published learning content",
+    permissions: {
+      dashboard: true,
+      bulletin: true,
+      articles: false,
+      editorial: false,
+      publishing: false,
+      userManagement: false,
+      reports: false,
+    },
+  },
+];
 
 const modules = [
   { key: "dashboard", label: "Dashboard" },
@@ -13,115 +92,14 @@ const modules = [
   { key: "reports", label: "Reports & Analytics" },
 ];
 
+const API_URL = "http://localhost:5000/api";
+
 function RolePermission() {
-  const [roles, setRoles] = useState([]);
-  const [permissions, setPermissions] = useState([]);
-  const [selectedRole, setSelectedRole] = useState("");
-  const [selectedPermissions, setSelectedPermissions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [roles, setRoles] = useState(initialRoles);
+  const [selectedRole, setSelectedRole] = useState(
+    "System Administrator"
+  );
 
-  // Get authentication token
-  const getToken = () =>
-    localStorage.getItem("token") ||
-    sessionStorage.getItem("token");
-
-  // Common API headers
-  const getHeaders = () => ({
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${getToken()}`,
-  });
-
-  // Fetch roles and permissions
-  useEffect(() => {
-    const fetchInitialData = async () => {
-      try {
-        setLoading(true);
-        setMessage("");
-
-        const [rolesResponse, permissionsResponse] =
-          await Promise.all([
-            fetch(`${API_URL}/roles`, {
-              headers: getHeaders(),
-            }),
-            fetch(`${API_URL}/permissions`, {
-              headers: getHeaders(),
-            }),
-          ]);
-
-        const rolesData = await rolesResponse.json();
-        const permissionsData = await permissionsResponse.json();
-
-        if (!rolesResponse.ok || !rolesData.success) {
-          throw new Error(
-            rolesData.message || "Failed to fetch roles"
-          );
-        }
-
-        if (
-          !permissionsResponse.ok ||
-          !permissionsData.success
-        ) {
-          throw new Error(
-            permissionsData.message ||
-              "Failed to fetch permissions"
-          );
-        }
-
-        setRoles(rolesData.roles || []);
-        setPermissions(permissionsData.permissions || []);
-
-        if (rolesData.roles?.length > 0) {
-          setSelectedRole(String(rolesData.roles[0].id));
-        }
-      } catch (error) {
-        setMessage(error.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchInitialData();
-  }, []);
-
-  // Fetch permissions assigned to selected role
-  useEffect(() => {
-    if (!selectedRole) {
-      setSelectedPermissions([]);
-      return;
-    }
-
-    const fetchRolePermissions = async () => {
-      try {
-        setMessage("");
-
-        const response = await fetch(
-          `${API_URL}/roles/${selectedRole}/permissions`,
-          {
-            headers: getHeaders(),
-          }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Failed to fetch role permissions"
-          );
-        }
-
-        setSelectedPermissions(data.permissionIds || []);
-      } catch (error) {
-        setSelectedPermissions([]);
-        setMessage(error.message);
-      }
-    };
-
-    fetchRolePermissions();
-  }, [selectedRole]);
-
-  // Get currently selected role
   const currentRole = roles.find(
     (role) => String(role.id) === selectedRole
   );
@@ -227,30 +205,27 @@ function RolePermission() {
               Available Roles
             </h3>
 
-            <div className="space-y-2">
-              {roles.map((role) => (
-                <button
-                  key={role.id}
-                  onClick={() =>
-                    setSelectedRole(String(role.id))
-                  }
-                  className={`w-full rounded-lg border p-4 text-left transition ${
-                    selectedRole === String(role.id)
-                      ? "border-cyan-500 bg-cyan-50"
-                      : "border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  <p className="font-semibold text-slate-800">
-                    {role.role_name}
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    {role.description}
-                  </p>
-                </button>
-              ))}
-            </div>
+          <div className="space-y-2">
+            {roles.map((role) => (
+              <button
+                key={role.name}
+                onClick={() => setSelectedRole(role.name)}
+                className={`w-full rounded-lg border p-4 text-left transition ${
+                  selectedRole === role.name
+                    ? "border-cyan-500 bg-cyan-50"
+                    : "border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <p className="font-semibold text-slate-800">
+                  {role.name}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {role.description}
+                </p>
+              </button>
+            ))}
           </div>
+        </div>
 
           <div className="space-y-5 lg:col-span-2">
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
