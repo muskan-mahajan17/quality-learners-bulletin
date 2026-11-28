@@ -1,5 +1,6 @@
 
 const Role = require("../models/Role");
+const User = require("../models/User");
 
 // Create a new role
 const createRole = async (req, res) => {
@@ -200,6 +201,51 @@ const getRolePermissions = async (req, res) => {
   }
 };
 
+// Get permissions of the currently logged-in user
+const getMyPermissions = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const user = await User.getById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const roles = await Role.getAll();
+
+    const userRole = roles.find(
+      (item) => item.role_name === user.role
+    );
+
+    if (!userRole) {
+      return res.status(404).json({
+        success: false,
+        message: "Role not found",
+      });
+    }
+
+    const permissionIds = await Role.getAssignedPermissions(
+      userRole.id
+    );
+
+    return res.status(200).json({
+      success: true,
+      permissionIds,
+    });
+  } catch (error) {
+    console.error("Get My Permissions Error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch user permissions",
+    });
+  }
+};
+
 // Delete a role
 const deleteRole = async (req, res) => {
   try {
@@ -234,4 +280,5 @@ module.exports = {
   deleteRole,
   assignRolePermissions,
   getRolePermissions,
+  getMyPermissions,
 };
