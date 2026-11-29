@@ -36,7 +36,6 @@ const createUser = async (req, res) => {
       message: "User created successfully!",
       userId: result.insertId,
     });
-
   } catch (error) {
     console.error("Create User Error:", error.message);
 
@@ -54,7 +53,6 @@ const createUser = async (req, res) => {
   }
 };
 
-
 // 2. Get All Users
 const getAllUsers = async (req, res) => {
   try {
@@ -65,7 +63,6 @@ const getAllUsers = async (req, res) => {
       count: users.length,
       users,
     });
-
   } catch (error) {
     console.error("Get Users Error:", error.message);
 
@@ -75,7 +72,6 @@ const getAllUsers = async (req, res) => {
     });
   }
 };
-
 
 // 3. Get User By ID
 const getUserById = async (req, res) => {
@@ -95,7 +91,6 @@ const getUserById = async (req, res) => {
       success: true,
       user,
     });
-
   } catch (error) {
     console.error("Get User By ID Error:", error.message);
 
@@ -105,7 +100,6 @@ const getUserById = async (req, res) => {
     });
   }
 };
-
 
 // 4. Update User
 const updateUser = async (req, res) => {
@@ -146,7 +140,6 @@ const updateUser = async (req, res) => {
       success: true,
       message: "User updated successfully",
     });
-
   } catch (error) {
     console.error("Update User Error:", error.message);
 
@@ -163,7 +156,6 @@ const updateUser = async (req, res) => {
     });
   }
 };
-
 
 // 5. Update User Status
 const updateUserStatus = async (req, res) => {
@@ -195,7 +187,6 @@ const updateUserStatus = async (req, res) => {
       success: true,
       message: `User status updated to ${status}`,
     });
-
   } catch (error) {
     console.error("Update User Status Error:", error.message);
 
@@ -206,6 +197,72 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
+// 6. Reset User Password (Admin Only)
+const resetUserPassword = async (req, res) => {
+  try {
+    // Verify Admin role
+    if (!req.user || req.user.role !== "Admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only Admin can reset user passwords",
+      });
+    }
+
+    const id = Number(req.params.id);
+    const { newPassword, confirmPassword } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid user ID is required",
+      });
+    }
+
+    if (!newPassword || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password and confirm password are required",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain at least 8 characters",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match",
+      });
+    }
+
+    const existingUser = await User.getById(id);
+
+    if (!existingUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    await User.resetPassword(id, newPassword);
+
+    return res.status(200).json({
+      success: true,
+      message: "User password reset successfully",
+    });
+  } catch (error) {
+    console.error("Reset User Password Error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reset user password",
+    });
+  }
+};
 
 // Export Controllers
 module.exports = {
@@ -214,4 +271,5 @@ module.exports = {
   getUserById,
   updateUser,
   updateUserStatus,
+  resetUserPassword,
 };
