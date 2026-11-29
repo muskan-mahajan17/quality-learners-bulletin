@@ -78,20 +78,34 @@ export default function ProofreadingQualityCheck() {
   const [selectedCheck, setSelectedCheck] = useState(null);
   const [message, setMessage] = useState("");
   const [lastChecked, setLastChecked] = useState(false);
+  const [acknowledgementReason, setAcknowledgementReason] = useState("");
 
   const blockers = checks.filter((item) => item.type === "Blocker");
   const warnings = checks.filter((item) => item.type === "Warning");
   const acknowledged = warnings.filter((item) => item.acknowledged).length;
 
-  const acknowledgeWarning = (id) => {
-    setChecks((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, acknowledged: true } : item
-      )
-    );
-    setSelectedCheck(null);
-    setMessage("Warning acknowledged for this session.");
-  };
+  const acknowledgeWarning = (id, reason) => {
+  if (!reason || !reason.trim()) {
+    setMessage("Please provide a justification before acknowledging this warning.");
+    return;
+  }
+
+  setChecks((prev) =>
+    prev.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            acknowledged: true,
+            acknowledgementReason: reason.trim(),
+          }
+        : item
+    )
+  );
+
+  setSelectedCheck(null);
+  setAcknowledgementReason("");
+  setMessage("Warning acknowledged with justification.");
+};
 
   const openRecord = (item) => {
     setSelectedCheck(item);
@@ -472,7 +486,10 @@ export default function ProofreadingQualityCheck() {
                       <button
                         className="pqc-btn pqc-ack"
                         disabled={item.acknowledged}
-                        onClick={() => acknowledgeWarning(item.id)}
+                        onClick={() => {
+                          setAcknowledgementReason("");
+                          setSelectedCheck(item);
+                        }}                         
                       >
                         {item.acknowledged ? "Acknowledged ✓" : "Acknowledge"}
                       </button>
@@ -512,6 +529,38 @@ export default function ProofreadingQualityCheck() {
             <p><strong>{selectedCheck.title}</strong></p>
             <p>{selectedCheck.detail}</p>
 
+            {selectedCheck.type === "Warning" && (
+  <div style={{ marginTop: "16px" }}>
+    <label
+      style={{
+        display: "block",
+        fontSize: "12px",
+        fontWeight: 700,
+        marginBottom: "7px",
+        color: "#35465a",
+      }}
+    >
+      Justification <span style={{ color: "#bd3d32" }}>*</span>
+    </label>
+
+    <textarea
+      value={acknowledgementReason}
+      onChange={(e) => setAcknowledgementReason(e.target.value)}
+      placeholder="Explain why this warning is being acknowledged..."
+      rows={4}
+      style={{
+        width: "100%",
+        padding: "11px",
+        border: "1px solid #dce3eb",
+        borderRadius: "8px",
+        fontSize: "12px",
+        resize: "vertical",
+        boxSizing: "border-box",
+      }}
+    />
+  </div>
+)}
+
             <div className="pqc-modal-footer">
               <button
                 className="pqc-btn pqc-muted"
@@ -523,7 +572,9 @@ export default function ProofreadingQualityCheck() {
               {selectedCheck.type === "Warning" && (
                 <button
                   className="pqc-btn pqc-primary"
-                  onClick={() => acknowledgeWarning(selectedCheck.id)}
+                  onClick={() =>
+                      acknowledgeWarning(selectedCheck.id, acknowledgementReason)
+                    }                    
                   disabled={selectedCheck.acknowledged}
                 >
                   {selectedCheck.acknowledged ? "Acknowledged" : "Acknowledge"}
