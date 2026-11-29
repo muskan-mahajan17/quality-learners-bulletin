@@ -3,6 +3,7 @@ const { pool } = require("../config/db");
 const bcrypt = require("bcrypt");
 
 const User = {
+  // 1. Create User
   async create(userData) {
     const {
       username,
@@ -13,7 +14,6 @@ const User = {
       role,
     } = userData;
 
-    // Password hashing
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const [result] = await pool.execute(
@@ -33,7 +33,9 @@ const User = {
 
     return result;
   },
-    async getAll() {
+
+  // 2. Get All Users
+  async getAll() {
     const [users] = await pool.execute(
       `SELECT
         id,
@@ -50,68 +52,91 @@ const User = {
 
     return users;
   },
+
+  // 3. Get User By ID
   async getById(id) {
-  const [users] = await pool.execute(
-    `SELECT
-      id,
-      username,
-      full_name,
+    const [users] = await pool.execute(
+      `SELECT
+        id,
+        username,
+        full_name,
+        email,
+        department,
+        role,
+        status,
+        created_at
+      FROM users
+      WHERE id = ?`,
+      [id]
+    );
+
+    return users[0];
+  },
+
+  // 4. Update User
+  async update(id, userData) {
+    const {
+      fullName,
       email,
       department,
       role,
-      status,
-      created_at
-    FROM users
-    WHERE id = ?`,
-    [id]
-  );
+    } = userData;
 
-  return users[0];
-},
-async update(id, userData) {
-  const {
-    fullName,
-    email,
-    department,
-    role,
-  } = userData;
+    const [result] = await pool.execute(
+      `UPDATE users
+       SET full_name = ?, email = ?, department = ?, role = ?
+       WHERE id = ?`,
+      [fullName, email, department, role, id]
+    );
 
-  const [result] = await pool.execute(
-    `UPDATE users
-     SET full_name = ?, email = ?, department = ?, role = ?
-     WHERE id = ?`,
-    [fullName, email, department, role, id]
-  );
+    return result;
+  },
 
-  return result;
-},
-async updateStatus(id, status) {
-  const [result] = await pool.execute(
-    `UPDATE users SET status = ? WHERE id = ?`,
-    [status, id]
-  );
+  // 5. Update User Status
+  async updateStatus(id, status) {
+    const [result] = await pool.execute(
+      `UPDATE users
+       SET status = ?
+       WHERE id = ?`,
+      [status, id]
+    );
 
-  return result;
-},
-async findByUsername(username) {
-  const [users] = await pool.execute(
-    `SELECT
-      id,
-      username,
-      full_name,
-      email,
-      password,
-      department,
-      role,
-      status
-    FROM users
-    WHERE username = ?`,
-    [username]
-  );
+    return result;
+  },
 
-  return users[0];
-},
+  // 6. Find User By Username
+  async findByUsername(username) {
+    const [users] = await pool.execute(
+      `SELECT
+        id,
+        username,
+        full_name,
+        email,
+        password,
+        department,
+        role,
+        status
+      FROM users
+      WHERE username = ?`,
+      [username]
+    );
 
+    return users[0];
+  },
+
+  // 7. Reset User Password
+  async resetPassword(id, newPassword) {
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    const [result] = await pool.execute(
+      `UPDATE users
+       SET password = ?
+       WHERE id = ?`,
+      [hashedPassword, id]
+    );
+
+    return result;
+  },
 };
 
 module.exports = User;
