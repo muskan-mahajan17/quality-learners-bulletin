@@ -35,9 +35,28 @@ const roleNames = {
   reader: "Reader",
 };
 
+
+const getLoggedInUser = () => {
+  const storedUser =
+    sessionStorage.getItem("user") ||
+    localStorage.getItem("user");
+
+  try {
+    return storedUser ? JSON.parse(storedUser) : null;
+  } catch (error) {
+    console.error("User data error:", error);
+    return null;
+  }
+};
+
+
 function MainLayout() {
   const [activePage, setActivePage] = useState("Executive Dashboard");
-  const [role, setRole] = useState("admin");
+  const [loggedInUser] = useState(getLoggedInUser);
+
+const [role, setRole] = useState(
+  loggedInUser?.role || ""
+);
   const [simulatingRole, setSimulatingRole] = useState(null);
 
   // Global theme for the complete software
