@@ -17,11 +17,13 @@ const REVIEW_STATUSES = [
   "Revision Required",
 ];
 
+// Get logged-in user from database
 const getLoggedInUser = async (req) => {
   if (!req.user?.id) return null;
   return User.getById(req.user.id);
 };
 
+// Common error handler
 const sendError = (res, error, message) => {
   console.error(message, error);
 
@@ -31,14 +33,44 @@ const sendError = (res, error, message) => {
   });
 };
 
+// Check staff role
 const isStaff = (role) => STAFF_ROLES.includes(role);
+
+// Check whether a reviewer has submitted a final decision
+const isCompletedReviewStatus = (status) => {
+  const normalizedStatus = String(status || "")
+    .trim()
+    .toLowerCase();
+
+  return REVIEW_STATUSES.some(
+    (validStatus) =>
+      validStatus.toLowerCase() === normalizedStatus
+  );
+};
+
+// Check whether submission is assigned to reviewer
+const isAssignedReviewer = async (submissionId, user) => {
+  if (!user || user.role !== "Reviewer") return false;
+
+  const workflow =
+    await Workflow.getBySubmissionIdAndReviewerEmail(
+      submissionId,
+      user.email
+    );
+
+  return !!workflow;
+};
 
 // CREATE SUBMISSION
 const createSubmission = async (req, res) => {
   try {
     const { article_id } = req.body;
 
-    if (!article_id || !Number.isInteger(Number(article_id))) {
+    if (
+      !article_id ||
+      !Number.isInteger(Number(article_id)) ||
+      Number(article_id) <= 0
+    ) {
       return res.status(400).json({
         success: false,
         message: "Valid Article ID is required",
@@ -70,7 +102,9 @@ const createSubmission = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Submission created successfully",
-      data: { id: submissionId },
+      data: {
+        id: submissionId,
+      },
     });
   } catch (error) {
     return sendError(res, error, "Failed to create submission");
@@ -91,6 +125,7 @@ const getAllSubmissions = async (req, res) => {
 
     const submissions = await Submission.getAllSubmissions();
 
+    // Staff can view all submissions
     if (isStaff(user.role)) {
       return res.status(200).json({
         success: true,
@@ -98,6 +133,7 @@ const getAllSubmissions = async (req, res) => {
       });
     }
 
+    // Author can view only their own submissions
     if (user.role === "Author") {
       const ownSubmissions = submissions.filter(
         (item) =>
@@ -108,6 +144,24 @@ const getAllSubmissions = async (req, res) => {
       return res.status(200).json({
         success: true,
         data: ownSubmissions,
+      });
+    }
+
+    // Reviewer can view only assigned submissions
+    if (user.role === "Reviewer") {
+      const assignedSubmissions = [];
+
+      for (const item of submissions) {
+        const assigned = await isAssignedReviewer(item.id, user);
+
+        if (assigned) {
+          assignedSubmissions.push(item);
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: assignedSubmissions,
       });
     }
 
@@ -133,6 +187,14 @@ const getSubmissionById = async (req, res) => {
     }
 
     const user = await getLoggedInUser(req);
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
     const submission = await Submission.getSubmissionById(id);
 
     if (!submission) {
@@ -143,10 +205,13 @@ const getSubmissionById = async (req, res) => {
     }
 
     const isOwner =
-      user?.email?.toLowerCase() ===
+      user.email?.toLowerCase() ===
       submission.submitted_by_email?.toLowerCase();
 
-    if (!user || (!isStaff(user.role) && !isOwner)) {
+    const assignedReviewer =
+      await isAssignedReviewer(id, user);
+
+    if (!isStaff(user.role) && !isOwner && !assignedReviewer) {
       return res.status(403).json({
         success: false,
         message: "You are not authorized to view this submission",
@@ -251,26 +316,49 @@ const getSubmissionsByArticleId = async (req, res) => {
     const submissions =
       await Submission.getSubmissionsByArticleId(articleId);
 
-    const result = isStaff(user.role)
-      ? submissions
-      : user.role === "Author"
-        ? submissions.filter(
-            (item) =>
-              item.submitted_by_email?.toLowerCase() ===
-              user.email?.toLowerCase()
-          )
-        : [];
-
-    if (!isStaff(user.role) && user.role !== "Author") {
-      return res.status(403).json({
-        success: false,
-        message: "You are not authorized to view these submissions",
+    // Staff can view all matching submissions
+    if (isStaff(user.role)) {
+      return res.status(200).json({
+        success: true,
+        data: submissions,
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: result,
+    // Author can view only their own matching submissions
+    if (user.role === "Author") {
+      const ownSubmissions = submissions.filter(
+        (item) =>
+          item.submitted_by_email?.toLowerCase() ===
+          user.email?.toLowerCase()
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: ownSubmissions,
+      });
+    }
+
+    // Reviewer can view only assigned matching submissions
+    if (user.role === "Reviewer") {
+      const assignedSubmissions = [];
+
+      for (const item of submissions) {
+        const assigned = await isAssignedReviewer(item.id, user);
+
+        if (assigned) {
+          assignedSubmissions.push(item);
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: assignedSubmissions,
+      });
+    }
+
+    return res.status(403).json({
+      success: false,
+      message: "You are not authorized to view these submissions",
     });
   } catch (error) {
     return sendError(res, error, "Failed to fetch article submissions");
@@ -287,7 +375,8 @@ const assignReviewer = async (req, res) => {
       !Number.isInteger(submissionId) ||
       submissionId <= 0 ||
       !reviewer_id ||
-      !Number.isInteger(Number(reviewer_id))
+      !Number.isInteger(Number(reviewer_id)) ||
+      Number(reviewer_id) <= 0
     ) {
       return res.status(400).json({
         success: false,
@@ -297,7 +386,10 @@ const assignReviewer = async (req, res) => {
 
     const user = await getLoggedInUser(req);
 
-    if (!user || !["Editor", "Editorial Coordinator"].includes(user.role)) {
+    if (
+      !user ||
+      !["Editor", "Editorial Coordinator"].includes(user.role)
+    ) {
       return res.status(403).json({
         success: false,
         message: "Only Editor or Editorial Coordinator can assign reviewers",
@@ -327,7 +419,7 @@ const assignReviewer = async (req, res) => {
       });
     }
 
-    // Prevent duplicate assignment of the same reviewer
+    // Prevent duplicate assignment
     const existingWorkflow =
       await Workflow.getBySubmissionIdAndReviewerEmail(
         submissionId,
@@ -409,14 +501,14 @@ const reviewerDecision = async (req, res) => {
       });
     }
 
-    if (workflow.review_status) {
+    // Pending, NULL and empty values are not completed decisions
+    if (isCompletedReviewStatus(workflow.review_status)) {
       return res.status(409).json({
         success: false,
         message: "You have already submitted your review decision",
       });
     }
 
-    // Update only this reviewer's workflow record
     const affectedRows = await Workflow.updateReviewerDecisionById(
       workflow.id,
       review_status,
@@ -478,7 +570,6 @@ const editorInChiefDecision = async (req, res) => {
       });
     }
 
-    // Fetch all reviewer assignments for this submission
     const workflows =
       await Workflow.getAllBySubmissionId(submissionId);
 
@@ -489,9 +580,10 @@ const editorInChiefDecision = async (req, res) => {
       });
     }
 
-    // All assigned reviewers must submit a decision first
+    // Every assigned reviewer must submit a completed decision
     const pendingReviews = workflows.filter(
-      (workflow) => !workflow.review_status
+      (workflow) =>
+        !isCompletedReviewStatus(workflow.review_status)
     );
 
     if (pendingReviews.length > 0) {
@@ -501,13 +593,20 @@ const editorInChiefDecision = async (req, res) => {
       });
     }
 
-    // Save the same EIC decision against all reviewer workflow records
+    // Save EIC decision against reviewer workflow records
     for (const workflow of workflows) {
-      await Workflow.updateEICDecisionById(
+      const affectedRows = await Workflow.updateEICDecisionById(
         workflow.id,
         eic_status,
         eic_comments || null
       );
+
+      if (!affectedRows) {
+        return res.status(400).json({
+          success: false,
+          message: "EIC decision could not be saved",
+        });
+      }
     }
 
     return res.status(200).json({

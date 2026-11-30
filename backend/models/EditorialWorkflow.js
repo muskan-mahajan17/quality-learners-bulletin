@@ -37,12 +37,10 @@ const getAllWorkflows = async () => {
   return rows;
 };
 
-// Get workflow by Workflow ID
+// Get workflow by ID
 const getWorkflowById = async (id) => {
   const [rows] = await db.query(
-    `SELECT *
-     FROM editorial_workflows
-     WHERE id = ?`,
+    "SELECT * FROM editorial_workflows WHERE id = ?",
     [id]
   );
 
@@ -63,7 +61,7 @@ const getBySubmissionId = async (submissionId) => {
   return rows[0] || null;
 };
 
-// Get all workflows assigned to a submission
+// Get all workflows by Submission ID
 const getAllBySubmissionId = async (submissionId) => {
   const [rows] = await db.query(
     `SELECT *
@@ -76,7 +74,7 @@ const getAllBySubmissionId = async (submissionId) => {
   return rows;
 };
 
-// Find exact reviewer workflow using submission ID and email
+// Find a specific reviewer's assignment
 const getBySubmissionIdAndReviewerEmail = async (
   submissionId,
   reviewerEmail
@@ -85,7 +83,7 @@ const getBySubmissionIdAndReviewerEmail = async (
     `SELECT *
      FROM editorial_workflows
      WHERE submission_id = ?
-     AND LOWER(TRIM(reviewer_email)) = LOWER(TRIM(?))
+       AND LOWER(TRIM(reviewer_email)) = LOWER(TRIM(?))
      ORDER BY id DESC
      LIMIT 1`,
     [submissionId, reviewerEmail]
@@ -94,7 +92,7 @@ const getBySubmissionIdAndReviewerEmail = async (
   return rows[0] || null;
 };
 
-// Update reviewer decision using Workflow ID
+// Update reviewer decision by Workflow ID
 const updateReviewerDecision = async (
   id,
   review_status,
@@ -110,23 +108,36 @@ const updateReviewerDecision = async (
   return result.affectedRows;
 };
 
-// Update reviewer decision using exact Workflow ID
+// Update reviewer decision by Workflow ID (controller method)
 const updateReviewerDecisionById = async (
-  workflowId,
+  id,
+  review_status,
+  reviewer_comments
+) => {
+  return updateReviewerDecision(
+    id,
+    review_status,
+    reviewer_comments
+  );
+};
+
+// Update reviewer decision by Submission ID
+const updateReviewDecision = async (
+  submissionId,
   review_status,
   reviewer_comments
 ) => {
   const [result] = await db.query(
     `UPDATE editorial_workflows
      SET review_status = ?, reviewer_comments = ?
-     WHERE id = ?`,
-    [review_status, reviewer_comments || null, workflowId]
+     WHERE submission_id = ?`,
+    [review_status, reviewer_comments || null, submissionId]
   );
 
   return result.affectedRows;
 };
 
-// Update Editor-in-Chief decision using Workflow ID
+// Update Editor-in-Chief decision by Workflow ID
 const updateEditorInChiefDecision = async (
   id,
   eic_status,
@@ -142,17 +153,30 @@ const updateEditorInChiefDecision = async (
   return result.affectedRows;
 };
 
-// Update EIC decision using exact Workflow ID
+// Controller-compatible method
 const updateEICDecisionById = async (
-  workflowId,
+  id,
+  eic_status,
+  eic_comments
+) => {
+  return updateEditorInChiefDecision(
+    id,
+    eic_status,
+    eic_comments
+  );
+};
+
+// Update Editor-in-Chief decision by Submission ID
+const updateEICDecision = async (
+  submissionId,
   eic_status,
   eic_comments
 ) => {
   const [result] = await db.query(
     `UPDATE editorial_workflows
      SET eic_status = ?, eic_comments = ?
-     WHERE id = ?`,
-    [eic_status, eic_comments || null, workflowId]
+     WHERE submission_id = ?`,
+    [eic_status, eic_comments || null, submissionId]
   );
 
   return result.affectedRows;
@@ -167,6 +191,8 @@ module.exports = {
   getBySubmissionIdAndReviewerEmail,
   updateReviewerDecision,
   updateReviewerDecisionById,
+  updateReviewDecision,
   updateEditorInChiefDecision,
   updateEICDecisionById,
+  updateEICDecision,
 };
