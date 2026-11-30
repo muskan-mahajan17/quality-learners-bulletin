@@ -1,10 +1,22 @@
 
 import { useMemo, useState } from "react";
-import { createUser, updateUserStatus } from "../../services/api";
+import {
+  createUser,
+  updateUserStatus,
+  resetUserPassword,
+} from "../../services/api";
 
 function UserManagement({ users, setUsers, activePage }) {
 const [search, setSearch] = useState("");
 const [showForm, setShowForm] = useState(false);
+const [resetUser, setResetUser] = useState(null);
+const [newPassword, setNewPassword] = useState("");
+const [confirmPassword, setConfirmPassword] = useState("");
+const [showNewPassword, setShowNewPassword] = useState(false);
+const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+const [resetLoading, setResetLoading] = useState(false);
+const [resetMessage, setResetMessage] = useState("");
+const [resetSuccess, setResetSuccess] = useState(false);
 
  const [formData, setFormData] = useState({
     username: "",
@@ -111,6 +123,45 @@ const toggleStatus = async (userId) => {
     );
   } catch (error) {
     alert(error.message || "Failed to update user status");
+  }
+};
+
+const handleResetPassword = async (e) => {
+  e.preventDefault();
+
+  setResetMessage("");
+  setResetSuccess(false);
+
+  if (newPassword.length < 8) {
+    setResetMessage("Password must contain at least 8 characters.");
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    setResetMessage("Passwords do not match.");
+    return;
+  }
+
+  try {
+    setResetLoading(true);
+
+    const response = await resetUserPassword(resetUser.id, {
+      newPassword,
+      confirmPassword,
+    });
+
+    setResetSuccess(true);
+    setResetMessage(
+      response.message || "Password reset successfully."
+    );
+
+    setNewPassword("");
+    setConfirmPassword("");
+  } catch (error) {
+    setResetSuccess(false);
+    setResetMessage(error.message || "Failed to reset password.");
+  } finally {
+    setResetLoading(false);
   }
 };
 
@@ -252,6 +303,22 @@ const toggleStatus = async (userId) => {
                       </span>
                     </td>
                     <td className="px-5 py-4">
+
+                      <button
+                         onClick={() => {
+                           setResetUser(user);
+                           setNewPassword("");
+                           setConfirmPassword("");
+                           setResetMessage("");
+                           setResetSuccess(false);
+                           setShowNewPassword(false);
+                           setShowConfirmPassword(false);
+                         }}
+                         className="mr-3 font-medium text-indigo-600 hover:underline"
+                       >
+                         Reset Password
+                       </button>
+
                       <button
                         onClick={() => toggleStatus(user.id)}
                         className="font-medium text-cyan-700 hover:underline"
@@ -424,6 +491,124 @@ const toggleStatus = async (userId) => {
           </div>
         </div>
       )}
+
+      {/* Reset Password Modal */}
+{resetUser && (
+  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4">
+    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl">
+
+      <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
+        <div>
+          <h3 className="text-lg font-semibold text-slate-800">
+            Reset Password
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Set a new password for {resetUser.username}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setResetUser(null)}
+          className="text-xl text-slate-400 hover:text-slate-700"
+        >
+          ×
+        </button>
+      </div>
+
+      <form onSubmit={handleResetPassword} className="space-y-5 p-6">
+
+        <div>
+          <label className="mb-2 block text-xs font-semibold text-slate-700">
+            New Password
+          </label>
+
+          <div className="relative">
+            <input
+              type={showNewPassword ? "text" : "password"}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Enter new password"
+              minLength={8}
+              required
+              className="w-full rounded-lg border border-slate-300 px-3 py-3 pr-16 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowNewPassword(!showNewPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700"
+            >
+              {showNewPassword ? "HIDE" : "SHOW"}
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">
+            Minimum 8 characters required.
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-2 block text-xs font-semibold text-slate-700">
+            Confirm Password
+          </label>
+
+          <div className="relative">
+            <input
+              type={showConfirmPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm new password"
+              required
+              className="w-full rounded-lg border border-slate-300 px-3 py-3 pr-16 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+
+            <button
+              type="button"
+              onClick={() =>
+                setShowConfirmPassword(!showConfirmPassword)
+              }
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700"
+            >
+              {showConfirmPassword ? "HIDE" : "SHOW"}
+            </button>
+          </div>
+        </div>
+
+        {resetMessage && (
+          <div
+            className={`rounded-lg px-3 py-3 text-xs ${
+              resetSuccess
+                ? "border border-green-200 bg-green-50 text-green-700"
+                : "border border-red-200 bg-red-50 text-red-600"
+            }`}
+          >
+            {resetMessage}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+          <button
+            type="button"
+            onClick={() => setResetUser(null)}
+            className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            Close
+          </button>
+
+          <button
+            type="submit"
+            disabled={resetLoading}
+            className="rounded-lg bg-[#173d59] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-60"
+          >
+            {resetLoading ? "Updating..." : "Update Password"}
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

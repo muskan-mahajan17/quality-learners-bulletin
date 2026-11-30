@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useMemo } from "react";
 
 const roleOptions = [
@@ -35,7 +36,7 @@ const searchPages = [
   "Settings & Data Management",
 ];
 
-function NavbarIcon({ name, className = "w-[18px] h-[18px]" }) {
+function NavbarIcon({ name, className = "h-[18px] w-[18px]" }) {
   const paths = {
     search:
       "m21 21-4.3-4.3M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z",
@@ -142,25 +143,25 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex min-h-[72px] items-center gap-3 border-b border-slate-200/80 bg-white/95 px-[clamp(14px,3vw,32px)] py-3 shadow-[0_3px_15px_rgba(15,23,42,0.035)] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 flex min-h-[72px] items-center gap-3 border-b border-[#e5eaf0] bg-white/95 px-[clamp(14px,3vw,32px)] py-3 shadow-[0_3px_15px_rgba(16,40,63,0.045)] backdrop-blur-xl">
 
         {/* Mobile Menu */}
         <button
           type="button"
           aria-label="Open menu"
-          className="hidden max-[825px]:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+          className="hidden max-[825px]:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e1e8ef] bg-white text-[#172f4f] transition hover:border-[#b9c9dc] hover:bg-[#f0f4f9]"
         >
           <NavbarIcon name="menu" />
         </button>
 
         {/* Breadcrumb */}
         <div className="min-w-0">
-          <div className="mb-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+          <div className="mb-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#91a0b0]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#243f63]" />
             Workspace
           </div>
 
-          <div className="truncate text-[15px] font-bold tracking-[-0.02em] text-[#10283f]">
+          <div className="truncate text-[15px] font-bold tracking-[-0.02em] text-[#172f4f]">
             {activePage}
           </div>
         </div>
@@ -172,7 +173,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
           type="button"
           aria-label="Search workspace"
           onClick={() => setIsSearchOpen(true)}
-          className="group inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-sm font-semibold text-slate-600 transition duration-200 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+          className="group inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#e1e8ef] bg-[#f7f9fc] px-3 text-sm font-semibold text-[#52657c] transition duration-200 hover:border-[#b8c8dc] hover:bg-[#edf2f8] hover:text-[#172f4f]"
         >
           <NavbarIcon
             name="search"
@@ -181,7 +182,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
 
           <span className="max-[1130px]:hidden">Search</span>
 
-          <span className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400 shadow-sm min-[825px]:inline">
+          <span className="hidden rounded-md border border-[#dce4ed] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#8494a7] shadow-sm min-[825px]:inline">
             Ctrl K
           </span>
         </button>
@@ -189,9 +190,12 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
         {/* Application Guide */}
         <button
           type="button"
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#10283f] px-3.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#183c56] hover:shadow-md max-[565px]:hidden"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-[#172f4f] to-[#243f63] px-3.5 text-sm font-semibold text-white shadow-[0_4px_10px_rgba(23,47,79,0.15)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md max-[565px]:hidden"
         >
-          <NavbarIcon name="book" className="h-[17px] w-[17px] text-teal-200" />
+          <NavbarIcon
+            name="book"
+            className="h-[17px] w-[17px] text-[#d6e5f5]"
+          />
           <span>Application Guide</span>
         </button>
 
@@ -199,7 +203,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
         <button
           type="button"
           aria-label="Notifications"
-          className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-slate-600 transition hover:border-slate-200 hover:bg-slate-50 hover:text-[#10283f]"
+          className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-[#52657c] transition hover:border-[#e1e8ef] hover:bg-[#f4f7fa] hover:text-[#172f4f]"
         >
           <NavbarIcon name="bell" />
 
@@ -212,7 +216,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
             aria-label="Simulated role"
             value={role}
             onChange={(event) => onRoleChange(event.target.value)}
-            className="min-h-10 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-semibold text-[#10283f] outline-none transition hover:border-teal-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            className="min-h-10 w-full cursor-pointer appearance-none rounded-xl border border-[#dce4ed] bg-white py-2 pl-3 pr-8 text-xs font-semibold text-[#172f4f] outline-none transition hover:border-[#aebfd3] focus:border-[#243f63] focus:ring-2 focus:ring-[#dce6f1]"
           >
             {roleOptions.map(([value, label]) => (
               <option key={value} value={value}>
@@ -222,7 +226,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
           </select>
 
           <svg
-            className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8494a7]"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -249,10 +253,10 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
             onClick={(event) => event.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="bg-gradient-to-br from-[#10283f] to-[#183c56] px-6 py-5">
+            <div className="bg-gradient-to-br from-[#172f4f] to-[#243f63] px-6 py-5">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] font-bold tracking-[0.22em] text-teal-300">
+                  <p className="text-[10px] font-bold tracking-[0.22em] text-[#d1e0f1]">
                     QUALITY LEARNERS™
                   </p>
 
@@ -260,7 +264,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
                     Workspace Search
                   </h2>
 
-                  <p className="mt-1 text-xs text-slate-300">
+                  <p className="mt-1 text-xs text-[#d3deea]">
                     Find any module in your workspace
                   </p>
                 </div>
@@ -278,7 +282,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
               <div className="flex items-center gap-3 rounded-xl border border-white/60 bg-white px-4 py-3 shadow-lg">
                 <NavbarIcon
                   name="search"
-                  className="h-5 w-5 shrink-0 text-teal-700"
+                  className="h-5 w-5 shrink-0 text-[#243f63]"
                 />
 
                 <input
@@ -293,7 +297,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
                   className="w-full bg-transparent text-sm font-medium text-slate-800 outline-none placeholder:text-slate-400"
                 />
 
-                <span className="whitespace-nowrap rounded-md bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800">
+                <span className="whitespace-nowrap rounded-md bg-[#edf2f8] px-2 py-1 text-[11px] font-semibold text-[#243f63]">
                   {filteredPages.length} results
                 </span>
               </div>
@@ -321,7 +325,7 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
                       onMouseEnter={() => setSelectedIndex(index)}
                       className={`group flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition duration-150 ${
                         selectedIndex === index
-                          ? "border-teal-100 bg-teal-50 text-teal-900"
+                          ? "border-[#d5e1ee] bg-[#edf2f8] text-[#172f4f]"
                           : "border-transparent text-slate-700 hover:border-slate-100 hover:bg-slate-50"
                       }`}
                     >
@@ -329,8 +333,8 @@ function Navbar({ activePage, onNavigate, role, onRoleChange }) {
                         <div
                           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition ${
                             selectedIndex === index
-                              ? "bg-teal-100 text-teal-800"
-                              : "bg-slate-100 text-slate-500 group-hover:bg-teal-50 group-hover:text-teal-700"
+                              ? "bg-[#dce6f1] text-[#172f4f]"
+                              : "bg-slate-100 text-slate-500 group-hover:bg-[#edf2f8] group-hover:text-[#243f63]"
                           }`}
                         >
                           <NavbarIcon name="book" className="h-4 w-4" />
