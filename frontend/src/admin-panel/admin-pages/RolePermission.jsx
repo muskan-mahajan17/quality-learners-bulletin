@@ -4,15 +4,45 @@ import { useEffect, useState } from "react";
 const API_URL = "http://localhost:5000/api";
 
 // Available modules
+
 const modules = [
-  { key: "dashboard", label: "Dashboard" },
-  { key: "bulletin", label: "Bulletin Management" },
-  { key: "articles", label: "Article Management" },
-  { key: "editorial", label: "Editorial Review" },
-  { key: "publishing", label: "Publishing" },
-  { key: "userManagement", label: "User Management" },
-  { key: "reports", label: "Reports & Analytics" },
+  {
+    key: "dashboard",
+    label: "Dashboard",
+    actions: ["view"],
+  },
+  {
+    key: "bulletin",
+    label: "Bulletin Management",
+    actions: ["view", "create", "edit", "delete", "approve"],
+  },
+  {
+    key: "articles",
+    label: "Article Management",
+    actions: ["view", "create", "edit", "delete", "approve"],
+  },
+  {
+    key: "editorial",
+    label: "Editorial Review",
+    actions: ["view", "edit", "approve"],
+  },
+  {
+    key: "publishing",
+    label: "Publishing",
+    actions: ["view", "create", "edit", "approve"],
+  },
+  {
+    key: "userManagement",
+    label: "User Management",
+    actions: ["view", "create", "edit", "delete"],
+  },
+  {
+    key: "reports",
+    label: "Reports & Analytics",
+    actions: ["view"],
+  },
 ];
+
 
 // Get authentication token
 const getToken = () => {
@@ -153,21 +183,36 @@ function RolePermission() {
     (role) => String(role.id) === selectedRole
   );
 
-  // Check module permission
-  const isPermissionAllowed = (moduleKey) => {
-    const permission = permissions.find(
-      (item) => item.permission_name === moduleKey
-    );
+  
+// Check individual action permission
+const isPermissionAllowed = (moduleKey, action) => {
+  const permissionName = `${moduleKey}.${action}`;
 
-    return permission
-      ? selectedPermissions.includes(Number(permission.id))
-      : false;
-  };
+  const permission = permissions.find(
+    (item) => item.permission_name === permissionName
+  );
 
-  // Count allowed modules
-  const allowedCount = modules.filter((module) =>
-    isPermissionAllowed(module.key)
-  ).length;
+  return permission
+    ? selectedPermissions.includes(Number(permission.id))
+    : false;
+};
+
+  
+// Count allowed actions
+const totalActions = modules.reduce(
+  (total, module) => total + module.actions.length,
+  0
+);
+
+const allowedCount = modules.reduce(
+  (total, module) =>
+    total +
+    module.actions.filter((action) =>
+      isPermissionAllowed(module.key, action)
+    ).length,
+  0
+);
+
 
   // Handle checkbox changes
   const handlePermissionChange = (permissionId) => {
@@ -305,11 +350,11 @@ function RolePermission() {
 
                 <div className="rounded-lg bg-cyan-50 px-4 py-3">
                   <p className="text-xs text-cyan-700">
-                    Allowed Modules
+                    Allowed Permissions
                   </p>
 
                   <p className="text-2xl font-bold text-cyan-700">
-                    {allowedCount}/{modules.length}
+                    {allowedCount}/{totalActions}
                   </p>
                 </div>
               </div>

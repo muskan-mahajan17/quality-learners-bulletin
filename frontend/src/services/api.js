@@ -77,3 +77,6 @@ export const resetUserPassword = (id, passwordData) =>
     method: "PATCH",
     body: JSON.stringify(passwordData),
   });
+
+  export const getAllRoles = () =>
+  apiRequest("/roles");

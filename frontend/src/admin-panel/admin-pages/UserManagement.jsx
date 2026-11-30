@@ -1,12 +1,39 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createUser,
   updateUserStatus,
   resetUserPassword,
+  getAllRoles,
 } from "../../services/api";
 
 function UserManagement({ users, setUsers, activePage }) {
+const [roles, setRoles] = useState([]);
+const [rolesLoading, setRolesLoading] = useState(true);
+const [rolesError, setRolesError] = useState("");
+
+useEffect(() => {
+  const fetchRoles = async () => {
+    try {
+      setRolesLoading(true);
+      setRolesError("");
+
+      const response = await getAllRoles();
+
+      console.log("Roles API Response:", response);
+
+      setRoles(response.roles || []);
+    } catch (error) {
+      console.error("Roles Fetch Error:", error);
+      setRolesError(error.message || "Unable to load roles");
+    } finally {
+      setRolesLoading(false);
+    }
+  };
+
+  fetchRoles();
+}, []);
+
 const [search, setSearch] = useState("");
 const [showForm, setShowForm] = useState(false);
 const [resetUser, setResetUser] = useState(null);
@@ -34,15 +61,6 @@ const [resetSuccess, setResetSuccess] = useState(false);
     "Regulatory Affairs",
     "Publishing",
     "Learning & Development",
-  ];
-
-  const roles = [
-    "System Administrator",
-    "Editor-in-Chief",
-    "Editor",
-    "Author",
-    "Reviewer",
-    "Reader",
   ];
 
 const filteredUsers = useMemo(() => {
@@ -445,11 +463,19 @@ const handleResetPassword = async (e) => {
                     className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-500"
                   >
                     <option value="">Select Role</option>
-                    {roles.map((role) => (
-                      <option key={role} value={role}>
-                        {role}
-                      </option>
-                    ))}
+                    {rolesLoading ? (
+  <option value="">Loading roles...</option>
+) : rolesError ? (
+  <option value="">Unable to load roles</option>
+) : roles.length === 0 ? (
+  <option value="">No roles available</option>
+) : (
+  roles.map((role) => (
+    <option key={role.id} value={role.role_name}>
+      {role.role_name}
+    </option>
+  ))
+)}
                   </select>
                 </div>
 
