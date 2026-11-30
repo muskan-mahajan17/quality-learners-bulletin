@@ -1,3 +1,4 @@
+
 const icons = {
   book: "M4 19V4h6q2 0 2 2v14q-1-1-3-1Zm8 1q1-1 3-1h5V4h-6q-2 0-2 2",
   grid: "M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z",
@@ -7,7 +8,7 @@ const icons = {
   check: "m5 12 4 4L19 6",
   library: "M4 4h4v16H4zm6 0h4v16h-4zm6 2 4-1 3 14-4 1z",
   cal: "M3 6h18v15H3zm4-3v6m10-6v6M3 11h18m-13 5h2m4 0h2",
-  globe: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18m-9-9q8 9 0 18-8-9 0-18",
+  globe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18m-9-9q8 9 0 18-8-9 0-18",
   flag: "M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0",
   layout: "M3 4h18v16H3zm0 5h18m-7 0v11",
   shield: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Zm-4-10 3 3 5-6",
@@ -63,15 +64,11 @@ const menuGroups = [
 const readerMenuGroups = [
   {
     title: "Workspace",
-    items: [
-      ["Executive Dashboard", "grid"],
-    ],
+    items: [["Executive Dashboard", "grid"]],
   },
   {
     title: "Publishing",
-    items: [
-      ["Published Editions", "archive"],
-    ],
+    items: [["Published Editions", "archive"]],
   },
   {
     title: "Administration",
@@ -104,30 +101,30 @@ function Sidebar({ onNavigate, activePage, role }) {
     role === "reader" ? readerMenuGroups : menuGroups;
 
   return (
-    <aside className="sticky top-0 z-20 flex h-dvh w-[260px] shrink-0 flex-col overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#10283f] via-[#112f46] to-[#0b2034] text-[#e6f2fa] shadow-[8px_0_30px_rgba(16,40,63,0.08)]">
+    <aside className="sticky top-0 z-20 flex h-dvh w-[260px] shrink-0 flex-col overflow-hidden border-r border-[#e5eeeb] bg-[#f8fbfa] text-[#263f43] shadow-[5px_0_24px_rgba(26,72,68,0.055)]">
 
       {/* Brand */}
-      <div className="relative border-b border-white/10 px-4 py-5">
-        <div className="absolute left-0 top-0 h-24 w-24 rounded-full bg-teal-400/10 blur-3xl" />
+      <div className="relative overflow-hidden border-b border-[#e6efeb] bg-white px-4 py-5">
+        <div className="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#d8f2e9] opacity-70 blur-2xl" />
 
         <div className="relative flex items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#aee5d5]/30 bg-gradient-to-br from-[#aee5d5] to-[#55bba5] text-[#103849] shadow-lg shadow-black/20">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#0b9589] to-[#086d70] text-white shadow-lg shadow-[#0b9589]/20">
             <Icon name="book" className="h-6 w-6" />
           </div>
 
           <div className="min-w-0">
-            <b className="block text-[13px] font-extrabold tracking-[0.09em] text-white">
+            <b className="block text-[13px] font-extrabold tracking-[0.07em] text-[#173d42]">
               QUALITY LEARNERS™
             </b>
-            <small className="mt-1 block text-[11px] font-medium tracking-wide text-[#a9c0d1]">
+            <small className="mt-1 block text-[11px] font-medium tracking-wide text-[#839895]">
               Bulletin Management Studio
             </small>
           </div>
         </div>
 
-        <div className="relative mt-4 flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2">
-          <span className="h-2 w-2 rounded-full bg-[#81d4ba] shadow-[0_0_9px_#81d4ba]" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c0d9e2]">
+        <div className="relative mt-4 flex items-center gap-2 rounded-lg border border-[#dcefe8] bg-[#f0faf6] px-3 py-2">
+          <span className="h-2 w-2 rounded-full bg-[#16a085] shadow-[0_0_7px_#16a085]" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#39766d]">
             Editorial Workspace
           </span>
         </div>
@@ -141,13 +138,13 @@ function Sidebar({ onNavigate, activePage, role }) {
             open
             className="group mb-4 last:mb-1"
           >
-            <summary className="mb-2 flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#89aabd] transition-colors hover:bg-white/[0.04] hover:text-[#aee5d5]">
+            <summary className="mb-2 flex cursor-pointer list-none items-center justify-between rounded-lg px-2 py-2 text-[10px] font-extrabold uppercase tracking-[0.17em] text-[#8a9d98] transition-colors hover:bg-[#edf6f2] hover:text-[#243f63]">
               <span className="flex items-center gap-2">
-                <span className="h-1 w-1 rounded-full bg-[#81d4ba]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#21a58e]" />
                 {group.title}
               </span>
 
-              <span className="text-sm font-normal text-[#7897aa] transition-transform group-open:rotate-180">
+              <span className="text-sm font-normal text-[#91aaa3] transition-transform group-open:rotate-180">
                 ⌄
               </span>
             </summary>
@@ -162,21 +159,21 @@ function Sidebar({ onNavigate, activePage, role }) {
                     type="button"
                     onClick={() => onNavigate(item)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`group/item relative flex min-h-[39px] w-full items-center gap-3 overflow-hidden rounded-xl border px-3 py-2 text-left text-[12px] leading-[1.35] transition-all duration-200 ${
+                    className={`group/item relative flex min-h-[40px] w-full items-center gap-3 overflow-hidden rounded-xl border px-3 py-2 text-left text-[12px] leading-[1.35] transition-all duration-200 ${
                       isActive
-                        ? "border-[#aee5d5]/20 bg-gradient-to-r from-[#087f83]/80 to-[#176d70]/50 font-bold text-white shadow-md shadow-black/10"
-                        : "border-transparent text-[#c3d4df] hover:translate-x-1 hover:border-white/[0.07] hover:bg-white/[0.07] hover:text-white"
+                        ? "border-[#172f4f] bg-gradient-to-r from-[#087f78] to-[#243f63] font-bold text-white shadow-[0_5px_13px_rgba(8,127,120,0.18)]"
+                        : "border-transparent text-[#536d69] hover:translate-x-1 hover:border-[#dceee7] hover:bg-[#edf7f3] hover:text-[#087f78]"
                     }`}
                   >
                     {isActive && (
-                      <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#aee5d5] shadow-[0_0_10px_#aee5d5]" />
+                      <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#c5f0df]" />
                     )}
 
                     <span
                       className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-all duration-200 ${
                         isActive
-                          ? "bg-white/15 text-[#aee5d5]"
-                          : "bg-white/[0.045] text-[#91afc2] group-hover/item:bg-white/10 group-hover/item:text-[#aee5d5]"
+                          ? "bg-white/15 text-white"
+                          : "bg-[#eaf4f0] text-[#328d80] group-hover/item:bg-[#d8eee6] group-hover/item:text-[#087f78]"
                       }`}
                     >
                       <Icon name={icon} className="h-[16px] w-[16px]" />
@@ -185,7 +182,7 @@ function Sidebar({ onNavigate, activePage, role }) {
                     <span className="min-w-0 flex-1">{item}</span>
 
                     {isActive && (
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#aee5d5] shadow-[0_0_7px_#aee5d5]" />
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.7)]" />
                     )}
                   </button>
                 );
@@ -196,28 +193,28 @@ function Sidebar({ onNavigate, activePage, role }) {
       </nav>
 
       {/* Footer */}
-      <div className="border-t border-white/10 bg-black/[0.10] px-4 py-4">
-        <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-3">
-          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#81d4ba]/15 text-[#aee5d5]">
+      <div className="border-t border-[#e5eeeb] bg-white px-4 py-4">
+        <div className="flex items-center gap-3 rounded-xl border border-[#e3eee9] bg-[#f6faf8] px-3 py-3">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#e0f3eb] text-[#243f63]">
             <Icon name="shield" className="h-4 w-4" />
           </div>
 
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-white">
+            <p className="text-[11px] font-bold text-[#284b49]">
               Workspace Status
             </p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[#a9c0d1]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#81d4ba]" />
+            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[#81958f]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#16a085]" />
               Saved locally
             </p>
           </div>
 
-          <span className="ml-auto text-[10px] font-semibold text-[#81d4ba]">
+          <span className="ml-auto text-[10px] font-bold text-[#243f63]">
             ACTIVE
           </span>
         </div>
 
-        <p className="mt-3 text-center text-[9px] tracking-wide text-[#718da0]">
+        <p className="mt-3 text-center text-[9px] tracking-wide text-[#9aaca6]">
           QUALITY LEARNERS™ · BULLETIN STUDIO
         </p>
       </div>

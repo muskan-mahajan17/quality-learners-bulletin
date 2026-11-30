@@ -70,3 +70,10 @@ export const updateUserStatus = (id, status) =>
     method: "PATCH",
     body: JSON.stringify({ status }),
   });
+
+  // Admin: Reset user password
+export const resetUserPassword = (id, passwordData) =>
+  apiRequest(`/users/${id}/reset-password`, {
+    method: "PATCH",
+    body: JSON.stringify(passwordData),
+  });

@@ -178,7 +178,12 @@ const emptyForm = {
 
 export default function ContentLibrary() {
   const [activeTab, setActiveTab] = useState("articles");
-  const [articles] = useState(initialArticles);
+  const [articles, setArticles] = useState(initialArticles);
+
+const [assignmentForm, setAssignmentForm] = useState({
+  issue: "",
+  section: "Featured Articles",
+});
   const [records, setRecords] = useState(initialRecords);
 
   const [articleSearch, setArticleSearch] = useState("");
@@ -325,12 +330,46 @@ export default function ContentLibrary() {
   };
 
   const openAssignment = (article) => {
-    setSelectedArticle(article);
-    setModal("assignment");
-  };
+  setSelectedArticle(article);
+
+  setAssignmentForm({
+    issue: article.issue || "",
+    section:
+      article.category === "Member Contribution"
+        ? "Member Contributions"
+        : "Featured Articles",
+  });
+
+  setModal("assignment");
+};
+
+const saveAssignment = (event) => {
+  event.preventDefault();
+
+  if (!selectedArticle || !assignmentForm.issue || !assignmentForm.section) {
+    return;
+  }
+
+  setArticles((prev) =>
+    prev.map((article) =>
+      article.id === selectedArticle.id
+        ? {
+            ...article,
+            issue: assignmentForm.issue,
+            assignment: assignmentForm.section,
+            status: "Assigned to Bulletin",
+          }
+        : article
+    )
+  );
+
+  setModal("");
+  setSelectedArticle(null);
+};
 
   const statusClass = (status) => {
     if (status === "Approved") return "approved";
+    if (status === "Assigned to Bulletin") return "assigned";
     if (status === "Reviewed") return "reviewed";
     if (status === "Verified") return "verified";
     if (status === "Draft") return "draft";
@@ -357,12 +396,12 @@ export default function ContentLibrary() {
   margin-bottom: 22px;
   padding: 24px 28px;
   border-radius: 15px;
-  background: linear-gradient(120deg, #142b49 0%, #087f86 100%);
+  background: linear-gradient(120deg, #142b49 0%, #244d78 100%);
   box-shadow: 0 8px 22px rgba(20, 43, 73, 0.16);
 }
 
 .cl-eyebrow {
-  color: #a9e6e3;
+  color: #c5d8ee;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -392,9 +431,10 @@ export default function ContentLibrary() {
           color:#63748b; background:transparent; font-weight:700; font-size:13px;
         }
         .cl-tab.active {
-          background:#fff; color:#087f86;
-          box-shadow:0 2px 8px rgba(23,43,69,.08);
-        }
+  background:#fff;
+  color:#203f63;
+  box-shadow:0 2px 8px rgba(23,43,69,.10);
+}
         .cl-panel {
           background:#fff; border:1px solid #e5ebf2; border-radius:15px;
           box-shadow:0 5px 20px rgba(25,48,75,.04); overflow:hidden;
@@ -414,7 +454,10 @@ export default function ContentLibrary() {
           padding:10px 12px; outline:none; background:#fff; color:#334a65;
           font-size:12px;
         }
-        .cl-control:focus { border-color:#15999b; box-shadow:0 0 0 3px rgba(21,153,155,.1); }
+        .cl-control:focus {
+  border-color:#527ba5;
+  box-shadow:0 0 0 3px rgba(82,123,165,.12);
+}
         .cl-search { min-width:220px; flex:1; }
         .cl-table-wrap { overflow-x:auto; }
         .cl-table { width:100%; border-collapse:collapse; min-width:760px; }
@@ -442,24 +485,53 @@ export default function ContentLibrary() {
         }
         .cl-status:before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
         .cl-status.reviewed,.cl-status.approved { color:#16846c; background:#e8f7f1; }
+        .cl-status.assigned {
+             color: #16846c;
+             background: #e8f7f1;
+           }
         .cl-status.verified { color:#2875b7; background:#eaf3fc; }
         .cl-status.draft { color:#778398; background:#eff2f6; }
         .cl-status.unverified { color:#b47b20; background:#fff5df; }
         .cl-status.warning { color:#b56b27; background:#fff0e3; }
         .cl-btn {
-          border:0; border-radius:8px; padding:9px 13px; cursor:pointer;
-          background:#087f86; color:#fff; font-weight:750; font-size:11px;
-          transition:.2s;
-        }
-        .cl-btn:hover { background:#066b72; transform:translateY(-1px); }
-        .cl-btn.secondary { background:#edf5f6; color:#087f86; }
-        .cl-btn.secondary:hover { background:#dceff0; }
+  border:0;
+  border-radius:8px;
+  padding:9px 13px;
+  cursor:pointer;
+  background:#203f63;
+  color:#fff;
+  font-weight:750;
+  font-size:11px;
+  transition:.2s;
+}
+.cl-btn:hover {
+  background:#142b49;
+  transform:translateY(-1px);
+}
+        .cl-btn.secondary {
+  background:#edf2f8;
+  color:#294c72;
+}
+.cl-btn.secondary:hover {
+  background:#dce6f1;
+}
         .cl-btn.danger { background:#fff0f0; color:#c34f55; }
         .cl-btn.danger:hover { background:#ffe1e1; }
         .cl-action-text {
-          color:#087f86; font-weight:800; cursor:pointer; border:0;
-          background:none; font-size:11px; padding:5px 0;
-        }
+  color:#315d89;
+  font-weight:800;
+  cursor:pointer;
+  border:0;
+  background:none;
+  font-size:11px;
+  padding:5px 0;
+  transition: color .2s ease;
+}
+
+.cl-action-text:hover {
+  color:#142b49;
+  text-decoration:underline;
+}
         .cl-empty { text-align:center; padding:48px 20px; color:#8795a7; font-size:13px; }
         .cl-empty strong { display:block; color:#425b77; margin-bottom:6px; }
         .cl-modal-backdrop {
@@ -489,9 +561,12 @@ export default function ContentLibrary() {
           outline:none; font:12px inherit; color:#334a65; background:#fff;
         }
         .cl-field textarea { min-height:100px; resize:vertical; }
-        .cl-field input:focus,.cl-field select:focus,.cl-field textarea:focus {
-          border-color:#15999b; box-shadow:0 0 0 3px rgba(21,153,155,.1);
-        }
+        .cl-field input:focus,
+.cl-field select:focus,
+.cl-field textarea:focus {
+  border-color:#527ba5;
+  box-shadow:0 0 0 3px rgba(82,123,165,.12);
+}
         .cl-error { color:#c64d55; font-size:10px; margin-top:-3px; }
         .cl-modal-actions {
           display:flex; justify-content:space-between; gap:10px;
@@ -499,10 +574,15 @@ export default function ContentLibrary() {
         }
         .cl-modal-actions-right { display:flex; gap:8px; }
         .cl-note {
-          background:#f0f8f8; border:1px solid #d9eeee; border-radius:9px;
-          padding:11px 13px; color:#4b7478; font-size:11px; line-height:1.6;
-          margin-bottom:16px;
-        }
+  background:#eef3f9;
+  border:1px solid #dce6f1;
+  border-radius:9px;
+  padding:13px 15px;
+  color:#385572;
+  font-size:11px;
+  line-height:1.7;
+  margin-bottom:16px;
+}
         @media(max-width:700px) {
           .cl-page { padding:15px; }
           .cl-header { flex-direction:column; }
@@ -594,12 +674,20 @@ export default function ContentLibrary() {
                     <td><span className="cl-bulletin">{article.issue}</span></td>
                     <td>Version {article.version}</td>
                     <td>
-                      <button
-                        className="cl-action-text"
-                        onClick={() => openAssignment(article)}
-                      >
-                        {article.assignment}
-                      </button>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "8px" }}>
+  <button
+    className="cl-action-text"
+    onClick={() => openAssignment(article)}
+  >
+    {article.assignment}
+  </button>
+
+  {article.status === "Assigned to Bulletin" && (
+    <span className={`cl-status ${statusClass(article.status)}`}>
+      {article.status}
+    </span>
+  )}
+</div>
                     </td>
                   </tr>
                 ))}
@@ -825,34 +913,77 @@ export default function ContentLibrary() {
         </div>
       )}
 
-      {modal === "assignment" && selectedArticle && (
-        <div className="cl-modal-backdrop" onClick={() => setModal("")}>
-          <div className="cl-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cl-modal-head">
-              <h3>Article assignment</h3>
-              <button className="cl-close" onClick={() => setModal("")}>×</button>
-            </div>
-            <div className="cl-form">
-              <div className="cl-note">
-                <strong>{selectedArticle.title}</strong><br />
-                {selectedArticle.id} · {selectedArticle.author}
-              </div>
-              <div className="cl-field">
-                <label>Assignment</label>
-                <input value={selectedArticle.assignment} readOnly />
-              </div>
-              <div className="cl-field">
-                <label>Origin bulletin</label>
-                <input value={selectedArticle.issue} readOnly />
-              </div>
-              <div className="cl-modal-actions">
-                <span />
-                <button className="cl-btn secondary" onClick={() => setModal("")}>Close</button>
-              </div>
-            </div>
-          </div>
+      
+{modal === "assignment" && selectedArticle && (
+  <div className="cl-modal-backdrop" onClick={() => setModal("")}>
+    <div className="cl-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="cl-modal-head">
+        <h3>Assign Article to Bulletin</h3>
+        <button className="cl-close" onClick={() => setModal("")}>×</button>
+      </div>
+
+      <form className="cl-form" onSubmit={saveAssignment}>
+        <div className="cl-note">
+          <strong>{selectedArticle.title}</strong>
+          <br />
+          {selectedArticle.id} · {selectedArticle.author}
         </div>
-      )}
+
+        <div className="cl-field">
+          <label>Select Bulletin / Issue</label>
+          <select
+            value={assignmentForm.issue}
+            onChange={(e) =>
+              setAssignmentForm({
+                ...assignmentForm,
+                issue: e.target.value,
+              })
+            }
+            required
+          >
+            <option value="">Select bulletin</option>
+            {issues.map((issue) => (
+              <option key={issue} value={issue.split(" · ")[0]}>
+                {issue}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="cl-field">
+          <label>Target Section</label>
+          <select
+            value={assignmentForm.section}
+            onChange={(e) =>
+              setAssignmentForm({
+                ...assignmentForm,
+                section: e.target.value,
+              })
+            }
+            required
+          >
+            <option value="Featured Articles">Featured Articles</option>
+            <option value="Member Contributions">Member Contributions</option>
+          </select>
+        </div>
+
+        <div className="cl-modal-actions">
+          <button
+            type="button"
+            className="cl-btn secondary"
+            onClick={() => setModal("")}
+          >
+            Cancel
+          </button>
+          <button type="submit" className="cl-btn">
+            Assign Article
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }
