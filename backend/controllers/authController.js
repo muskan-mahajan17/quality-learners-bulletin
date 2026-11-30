@@ -1,4 +1,3 @@
-
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
@@ -8,7 +7,6 @@ const loginUser = async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    // Check required fields
     if (!username || !password) {
       return res.status(400).json({
         success: false,
@@ -16,7 +14,6 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Find user by username
     const user = await User.findByUsername(username);
 
     if (!user) {
@@ -26,7 +23,6 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Check account status
     if (user.status !== "Active") {
       return res.status(403).json({
         success: false,
@@ -34,11 +30,7 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Verify password
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -47,7 +39,6 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Generate JWT token
     const token = jwt.sign(
       {
         id: user.id,
@@ -58,7 +49,6 @@ const loginUser = async (req, res) => {
       { expiresIn: "1d" }
     );
 
-    // Send successful login response
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -73,10 +63,8 @@ const loginUser = async (req, res) => {
         status: user.status,
       },
     });
-
   } catch (error) {
     console.error("Login Error:", error.message);
-
     return res.status(500).json({
       success: false,
       message: "Login failed",
@@ -84,4 +72,56 @@ const loginUser = async (req, res) => {
   }
 };
 
-module.exports = { loginUser };
+// Logout User (frontend clears token; backend confirms session end)
+const logoutUser = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    message: "Logged out successfully",
+  });
+};
+
+// Admin Creates a New Role User (password is hashed inside User.create)
+const createUserByAdmin = async (req, res) => {
+  try {
+    const { username, fullName, full_name, email, password, department, role } = req.body;
+    const resolvedFullName = fullName || full_name;
+
+    if (!username || !resolvedFullName || !email || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "username, fullName, email, password, and role are required",
+      });
+    }
+
+    const existing = await User.findByUsername(username.trim());
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: "Username already exists",
+      });
+    }
+
+    const result = await User.create({
+      username: username.trim(),
+      fullName: resolvedFullName.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+      department: department || null,
+      role,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "User created successfully",
+      userId: result.insertId,
+    });
+  } catch (error) {
+    console.error("Create User Error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create user",
+    });
+  }
+};
+
+module.exports = { loginUser, logoutUser, createUserByAdmin };
