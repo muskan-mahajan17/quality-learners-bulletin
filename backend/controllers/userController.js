@@ -1,18 +1,29 @@
 
 const User = require("../models/User");
+const Role = require("../models/Role");
 
-// 1. Create User
+// 1. Create User - Admin only through protected route
 const createUser = async (req, res) => {
   try {
     const userData = req.body;
 
+    const {
+      username,
+      fullName,
+      email,
+      password,
+      department,
+      role,
+    } = userData;
+
+    // Required field validation
     if (
-      !userData.username ||
-      !userData.fullName ||
-      !userData.email ||
-      !userData.password ||
-      !userData.department ||
-      !userData.role
+      !username ||
+      !fullName ||
+      !email ||
+      !password ||
+      !department ||
+      !role
     ) {
       return res.status(400).json({
         success: false,
@@ -20,15 +31,39 @@ const createUser = async (req, res) => {
       });
     }
 
+    // Password validation
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain at least 8 characters",
+      });
+    }
+
+    // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!emailRegex.test(userData.email)) {
+    if (!emailRegex.test(email)) {
       return res.status(400).json({
         success: false,
         message: "Please enter a valid email address",
       });
     }
 
+    // Validate role against database
+    const roles = await Role.getAll();
+
+    const validRole = roles.some(
+      (item) => item.role_name === role
+    );
+
+    if (!validRole) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid role. Please select an existing role.",
+      });
+    }
+
+    // Create user (password is hashed inside User.create)
     const result = await User.create(userData);
 
     return res.status(201).json({
@@ -36,6 +71,7 @@ const createUser = async (req, res) => {
       message: "User created successfully!",
       userId: result.insertId,
     });
+
   } catch (error) {
     console.error("Create User Error:", error.message);
 
@@ -63,6 +99,7 @@ const getAllUsers = async (req, res) => {
       count: users.length,
       users,
     });
+
   } catch (error) {
     console.error("Get Users Error:", error.message);
 
@@ -76,7 +113,14 @@ const getAllUsers = async (req, res) => {
 // 3. Get User By ID
 const getUserById = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid user ID is required",
+      });
+    }
 
     const user = await User.getById(id);
 
@@ -91,6 +135,7 @@ const getUserById = async (req, res) => {
       success: true,
       user,
     });
+
   } catch (error) {
     console.error("Get User By ID Error:", error.message);
 
@@ -104,8 +149,15 @@ const getUserById = async (req, res) => {
 // 4. Update User
 const updateUser = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const { fullName, email, department, role } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid user ID is required",
+      });
+    }
 
     if (!fullName || !email || !department || !role) {
       return res.status(400).json({
@@ -123,23 +175,36 @@ const updateUser = async (req, res) => {
       });
     }
 
-    const result = await User.update(id, req.body);
+    // Validate role against database
+    const roles = await Role.getAll();
 
-    if (result.affectedRows === 0) {
-      const existingUser = await User.getById(id);
+    const validRole = roles.some(
+      (item) => item.role_name === role
+    );
 
-      if (!existingUser) {
-        return res.status(404).json({
-          success: false,
-          message: "User not found",
-        });
-      }
+    if (!validRole) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid role. Please select an existing role.",
+      });
     }
+
+    const existingUser = await User.getById(id);
+
+    if (!existingUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    await User.update(id, req.body);
 
     return res.status(200).json({
       success: true,
       message: "User updated successfully",
     });
+
   } catch (error) {
     console.error("Update User Error:", error.message);
 
@@ -160,8 +225,15 @@ const updateUser = async (req, res) => {
 // 5. Update User Status
 const updateUserStatus = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const { status } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid user ID is required",
+      });
+    }
 
     if (!["Active", "Inactive"].includes(status)) {
       return res.status(400).json({
@@ -170,23 +242,22 @@ const updateUserStatus = async (req, res) => {
       });
     }
 
-    const result = await User.updateStatus(id, status);
+    const existingUser = await User.getById(id);
 
-    if (result.affectedRows === 0) {
-      const existingUser = await User.getById(id);
-
-      if (!existingUser) {
-        return res.status(404).json({
-          success: false,
-          message: "User not found",
-        });
-      }
+    if (!existingUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
     }
+
+    await User.updateStatus(id, status);
 
     return res.status(200).json({
       success: true,
       message: `User status updated to ${status}`,
     });
+
   } catch (error) {
     console.error("Update User Status Error:", error.message);
 
@@ -197,10 +268,9 @@ const updateUserStatus = async (req, res) => {
   }
 };
 
-// 6. Reset User Password (Admin Only)
+// 6. Reset User Password - Admin only
 const resetUserPassword = async (req, res) => {
   try {
-    // Verify Admin role
     if (!req.user || req.user.role !== "Admin") {
       return res.status(403).json({
         success: false,
@@ -254,6 +324,7 @@ const resetUserPassword = async (req, res) => {
       success: true,
       message: "User password reset successfully",
     });
+
   } catch (error) {
     console.error("Reset User Password Error:", error.message);
 
@@ -264,7 +335,6 @@ const resetUserPassword = async (req, res) => {
   }
 };
 
-// Export Controllers
 module.exports = {
   createUser,
   getAllUsers,

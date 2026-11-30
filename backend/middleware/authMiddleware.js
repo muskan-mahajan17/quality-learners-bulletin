@@ -1,8 +1,9 @@
 
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-// Verify JWT token
-const verifyToken = (req, res, next) => {
+// Verify token + check latest user details from database
+const verifyToken = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -17,13 +18,31 @@ const verifyToken = (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    req.user = decoded;
+    // Get latest user details from database
+    const user = await User.getById(decoded.id);
+
+    if (!user || user.status !== "Active") {
+      return res.status(401).json({
+        success: false,
+        message: "Account is inactive or no longer exists",
+      });
+    }
+
+    // Use latest database role, not old token role
+    req.user = {
+      ...decoded,
+      id: user.id,
+      username: user.username,
+      role: user.role,
+    };
 
     next();
   } catch (error) {
+    console.error("Authentication Error:", error.message);
+
     return res.status(401).json({
       success: false,
-      message: "Invalid or expired token",
+      message: "Invalid token or authentication failed",
     });
   }
 };
@@ -40,6 +59,5 @@ const verifyAdmin = (req, res, next) => {
   next();
 };
 
-// Export both middlewares
 module.exports = verifyToken;
 module.exports.verifyAdmin = verifyAdmin;
