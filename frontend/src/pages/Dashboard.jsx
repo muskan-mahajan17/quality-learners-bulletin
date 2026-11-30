@@ -26,88 +26,55 @@ function Icon({ name, className = "h-5 w-5" }) {
   );
 }
 
-function BookArtwork() {
-  return (
-    <svg
-      viewBox="0 0 480 245"
-      preserveAspectRatio="xMidYMid slice"
-      className="pointer-events-none absolute right-0 top-0 h-full w-[49%]"
-      aria-hidden="true"
-    >
-      <path fill="#154957" d="M205 0h275v245H62z" />
-      <circle cx="341" cy="115" r="105" fill="none" stroke="#8de0cb" opacity=".36" />
-      <circle cx="341" cy="115" r="130" fill="none" stroke="#7baebc" opacity=".35" />
-      <circle cx="341" cy="115" r="154" fill="none" stroke="#7baebc" opacity=".24" />
-
-      <g transform="translate(271 32) rotate(10 57 84)">
-        <rect x="7" y="6" width="124" height="169" rx="4" fill="#07283c" />
-        <rect width="124" height="169" rx="4" fill="#e9f4f2" />
-        <path d="M0 0h7v169H0z" fill="#95bdb9" />
-        <path d="M17 19h88M17 25h49M17 146h89M17 152h57" stroke="#70999c" />
-        <path d="M18 43h88v87H18z" fill="#13374b" />
-        <circle cx="62" cy="87" r="31" fill="none" stroke="#5dac9e" />
-        <circle cx="62" cy="87" r="22" fill="none" stroke="#5dac9e" />
-        <path d="m31 99 31-33 30 33-30-9z" fill="none" stroke="#d8b270" strokeWidth="1.5" />
-        <path d="M62 55v64M28 87h68" stroke="#77b8b3" opacity=".5" />
-        <path d="M18 136h28" stroke="#a07138" strokeWidth="2" />
-      </g>
-
-      <circle cx="220" cy="62" r="4" fill="#d9ae71" />
-      <circle cx="425" cy="172" r="4" fill="#91dcc8" />
-      <path d="M191 211h36m-18-18v36m218-184h27m-14-13v26" stroke="#83bcb5" opacity=".65" />
-    </svg>
-  );
-}
-
-/* Common Reader Dashboard
-   Is component ko saare modules mein reuse karenge. */
+/* Reader Dashboard */
 export function ReaderDashboard({ onNavigate }) {
   return (
-    <div className="space-y-7 pb-8">
-      <section className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6 pb-8">
+      <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[clamp(1.6rem,3vw,2.15rem)] font-bold tracking-tight text-[#10283f]">
+          <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
+            Quality Learners™ Bulletin Studio
+          </p>
+
+          <h1 className="text-3xl font-bold tracking-tight text-[#10283f]">
             Executive Dashboard
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Track issue readiness, submissions and deadlines.
+            Your reading space for published learning and quality insights.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => onNavigate("Published Editions")}
-          className="flex min-h-10 items-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#087f83] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#066b70]"
         >
           <Icon name="archive" className="h-4 w-4" />
           Browse editions
         </button>
       </section>
 
-      <section className="relative isolate flex min-h-[300px] items-center overflow-hidden rounded-[24px] bg-gradient-to-br from-[#10283f] via-[#123f50] to-[#087f83] text-white shadow-[0_20px_50px_-20px_rgba(16,40,63,0.45)] ring-1 ring-white/10">
-        <BookArtwork />
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#10283f] to-[#145b65] text-white shadow-lg">
+        <div className="absolute inset-y-0 right-0 w-1/3 bg-white/[0.035]" />
 
-        <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-white/10" />
-
-        <div className="relative z-10 max-w-[65%] p-8 max-sm:max-w-[88%] max-sm:p-5">
-          <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-[#aee5d5]">
-            QUALITY LEARNERS™
+        <div className="relative z-10 max-w-3xl p-8 max-sm:p-5">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#aee5d5]">
+            Quality Learners™
           </p>
 
-          <h2 className="max-w-[580px] font-serif text-[clamp(2rem,4.2vw,3.4rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-white drop-shadow-sm">
+          <h2 className="max-w-[620px] text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
             Explore the bulletin archive
           </h2>
 
-          <p className="mb-6 mt-4 text-sm leading-6 text-[#cee0ea]">
-            Advancing Pharmaceutical Excellence Through Shared Learning
+          <p className="mb-6 mt-4 max-w-lg text-sm leading-6 text-[#cee0ea]">
+            Advancing Pharmaceutical Excellence Through Shared Learning.
           </p>
 
           <button
             type="button"
             onClick={() => onNavigate("Published Editions")}
-            className="flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-[#aee5d5] px-5 py-2.5 text-sm font-semibold text-[#113a42] shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-[#aee5d5] px-5 py-2.5 text-sm font-semibold text-[#113a42] shadow-lg transition hover:-translate-y-0.5 hover:bg-white"
           >
             <Icon name="archive" className="h-4 w-4" />
             Browse published editions
@@ -119,10 +86,30 @@ export function ReaderDashboard({ onNavigate }) {
 }
 
 const metrics = [
-  { title: "Total bulletins", value: 4, icon: "library", label: "Bulletin collection" },
-  { title: "Articles submitted", value: 7, icon: "doc", label: "Total submissions" },
-  { title: "Pending reviews", value: 4, icon: "clock", label: "Awaiting review" },
-  { title: "Accepted articles", value: 6, icon: "check", label: "Successfully accepted" },
+  {
+    title: "Total bulletins",
+    value: 4,
+    icon: "library",
+    label: "Bulletin collection",
+  },
+  {
+    title: "Articles submitted",
+    value: 7,
+    icon: "doc",
+    label: "Total submissions",
+  },
+  {
+    title: "Pending reviews",
+    value: 4,
+    icon: "clock",
+    label: "Awaiting review",
+  },
+  {
+    title: "Accepted articles",
+    value: 6,
+    icon: "check",
+    label: "Successfully accepted",
+  },
 ];
 
 const articles = [
@@ -167,10 +154,14 @@ const pipeline = [
 ];
 
 const statusStyles = {
-  "Awaiting Editor-in-Chief Decision": "bg-violet-50 text-violet-700 ring-violet-200",
-  "Revision Requested": "bg-amber-50 text-amber-700 ring-amber-200",
-  Submitted: "bg-blue-50 text-blue-700 ring-blue-200",
-  Draft: "bg-slate-100 text-slate-600 ring-slate-200",
+  "Awaiting Editor-in-Chief Decision":
+    "bg-violet-50 text-violet-700 ring-violet-200",
+  "Revision Requested":
+    "bg-amber-50 text-amber-700 ring-amber-200",
+  Submitted:
+    "bg-blue-50 text-blue-700 ring-blue-200",
+  Draft:
+    "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
 function Dashboard({ onNavigate, role }) {
@@ -188,25 +179,31 @@ function Dashboard({ onNavigate, role }) {
   }
 
   return (
-    <div className="space-y-7 pb-8">
-      <section className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6 pb-8">
+
+      {/* Dashboard Heading */}
+      <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
             Workspace overview
           </p>
-          <h1 className="text-[clamp(1.6rem,3vw,2.15rem)] font-bold tracking-tight text-[#10283f]">
+
+          <h1 className="text-3xl font-bold tracking-tight text-[#10283f]">
             Executive Dashboard
           </h1>
+
           <p className="mt-1 text-sm text-slate-500">
             Advancing Pharmaceutical Excellence Through Shared Learning
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2">
+
           {(role === "admin" || role === "coord") && (
             <button
+              type="button"
               onClick={() => onNavigate("Bulletin Management")}
-              className="flex min-h-10 items-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#087f83] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#066b70]"
             >
               <Icon name="library" className="h-4 w-4" />
               New bulletin
@@ -215,8 +212,9 @@ function Dashboard({ onNavigate, role }) {
 
           {role === "author" && (
             <button
+              type="button"
               onClick={() => onNavigate("Article Submissions")}
-              className="flex min-h-10 items-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#087f83] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#066b70]"
             >
               <Icon name="doc" className="h-4 w-4" />
               Write an article
@@ -225,34 +223,36 @@ function Dashboard({ onNavigate, role }) {
 
           {editorialRoles.includes(role) && (
             <button
+              type="button"
               onClick={() => onNavigate("Editorial Review Desk")}
-              className="flex min-h-10 items-center gap-2 rounded-xl border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#087f83] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#066b70]"
             >
               <Icon name="check" className="h-4 w-4" />
               Open editorial desk
             </button>
           )}
+
         </div>
       </section>
 
-      <section className="relative isolate flex min-h-[245px] items-center overflow-hidden rounded-[24px] bg-gradient-to-br from-[#10283f] via-[#123f50] to-[#087f83] text-white shadow-[0_20px_50px_-20px_rgba(16,40,63,0.45)] ring-1 ring-white/10">
-        <BookArtwork />
+      {/* Current Bulletin Banner */}
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#10283f] to-[#145b65] text-white shadow-[0_16px_38px_-22px_rgba(16,40,63,0.5)] ring-1 ring-white/10">
+        <div className="absolute inset-y-0 right-0 w-1/3 bg-white/[0.035]" />
 
-        <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-white/10" />
+        <div className="relative z-10 max-w-4xl p-7 max-sm:p-5">
 
-        <div className="relative z-10 max-w-[70%] p-7 max-sm:max-w-[88%] max-sm:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-teal-200/30 bg-teal-200/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#aee5d5]">
               BLQ-006
             </span>
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.8)]" />
+
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-200">
+              <span className="h-2 w-2 rounded-full bg-emerald-300" />
               Open for Submissions
             </span>
           </div>
 
-          <h2 className="max-w-[580px] font-serif text-[clamp(2rem,4.2vw,3.4rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-white drop-shadow-sm">
+          <h2 className="max-w-[680px] text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
             Quality Improvement &amp; Regulatory Updates
           </h2>
 
@@ -260,18 +260,20 @@ function Dashboard({ onNavigate, role }) {
             Quality Learners Bulletin – December 2026
           </p>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => onNavigate("Bulletin Studio")}
-              className="flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-[#aee5d5] px-5 py-2.5 text-sm font-semibold text-[#113a42] shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#aee5d5] px-5 py-2.5 text-sm font-semibold text-[#113a42] shadow-lg transition hover:-translate-y-0.5 hover:bg-white"
             >
               <Icon name="layout" className="h-4 w-4" />
               Open bulletin studio
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate("Published Editions")}
-              className="flex min-h-10 items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white shadow-md backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/20 hover:shadow-lg"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/20"
             >
               <Icon name="archive" className="h-4 w-4" />
               View published editions
@@ -280,29 +282,33 @@ function Dashboard({ onNavigate, role }) {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Dashboard Metrics */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((item, index) => (
           <div
             key={item.title}
-            className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl hover:shadow-slate-200/60"
+            className="group relative overflow-hidden rounded-2xl border border-[#e0e7ef] bg-white p-5 shadow-[0_3px_14px_rgba(16,40,63,0.045)] transition duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl"
           >
-            <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-full bg-teal-50/70 transition-transform duration-300 group-hover:scale-150" />
+            <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-[#eaf6f3] transition group-hover:scale-125" />
 
             <div className="relative flex items-center justify-between">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-50 to-emerald-100 text-[#087f83] shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eaf6f3] text-[#087f83]">
                 <Icon name={item.icon} className="h-5 w-5" />
               </div>
-              <span className="text-xs font-semibold text-slate-400">
+
+              <span className="text-xs font-bold tracking-widest text-slate-300">
                 0{index + 1}
               </span>
             </div>
 
-            <strong className="relative mt-5 block text-[2.15rem] font-bold leading-none tracking-tight text-[#10283f] tabular-nums transition-colors duration-300 group-hover:text-[#087f83]">
+            <strong className="relative mt-5 block text-4xl font-bold tracking-tight text-[#10283f] tabular-nums">
               {item.value}
             </strong>
-            <p className="relative mt-3 text-sm font-semibold tracking-wide text-slate-600">
+
+            <p className="relative mt-2 text-sm font-semibold text-[#34495c]">
               {item.title}
             </p>
+
             <p className="relative mt-1 text-xs text-slate-400">
               {item.label}
             </p>
@@ -310,21 +316,27 @@ function Dashboard({ onNavigate, role }) {
         ))}
       </section>
 
-      <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.65fr_1fr]">
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5">
+      {/* Activity + Pipeline */}
+      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.65fr_1fr]">
+
+        {/* Recent Editorial Activity */}
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-[#e0e7ef] bg-white shadow-[0_3px_14px_rgba(16,40,63,0.045)]">
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e0e7ef] px-5 py-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.15em] text-teal-700">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#087f83]">
                 Activity overview
               </p>
-              <h2 className="mt-1 text-lg font-bold tracking-tight text-[#10283f]">
+
+              <h2 className="mt-1 text-lg font-bold text-[#10283f]">
                 Recent editorial activity
               </h2>
             </div>
 
             <button
+              type="button"
               onClick={() => onNavigate("Article Submissions")}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 hover:text-teal-900"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-[#087f83] transition hover:bg-[#eaf6f3]"
             >
               View articles →
             </button>
@@ -332,15 +344,17 @@ function Dashboard({ onNavigate, role }) {
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[590px] border-collapse text-left text-sm">
-              <thead className="bg-slate-50/80 text-slate-500">
+              <thead className="bg-[#f3f6fa] text-slate-500">
                 <tr>
-                  <th className="px-5 py-4 text-[11px] font-bold uppercase tracking-wider">
+                  <th className="px-5 py-3 text-[11px] font-bold uppercase tracking-wider">
                     Article details
                   </th>
-                  <th className="px-4 py-4 text-[11px] font-bold uppercase tracking-wider">
+
+                  <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">
                     Bulletin
                   </th>
-                  <th className="px-4 py-4 text-[11px] font-bold uppercase tracking-wider">
+
+                  <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider">
                     Current status
                   </th>
                 </tr>
@@ -350,22 +364,25 @@ function Dashboard({ onNavigate, role }) {
                 {articles.map((article) => (
                   <tr
                     key={article.id}
-                    className="border-t border-slate-100 transition-colors duration-200 hover:bg-teal-50/40"
+                    className="border-t border-[#e0e7ef] transition hover:bg-[#eaf6f3]/50"
                   >
-                    <td className="max-w-[300px] px-5 py-4 align-middle">
-                      <p className="line-clamp-2 font-semibold leading-5 text-slate-800">
+                    <td className="max-w-[300px] px-5 py-4">
+                      <p className="line-clamp-2 font-semibold leading-5 text-[#24384a]">
                         {article.title}
                       </p>
+
                       <p className="mt-1.5 font-mono text-xs text-slate-400">
                         {article.id}
                       </p>
                     </td>
-                    <td className="px-4 py-4 align-middle">
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-600">
+
+                    <td className="px-4 py-4">
+                      <span className="rounded-md bg-[#f3f6fa] px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-600">
                         {article.bulletin}
                       </span>
                     </td>
-                    <td className="px-4 py-4 align-middle">
+
+                    <td className="px-4 py-4">
                       <span
                         className={`inline-flex whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-semibold ring-1 ring-inset ${
                           statusStyles[article.status] ||
@@ -381,44 +398,53 @@ function Dashboard({ onNavigate, role }) {
             </table>
           </div>
 
-          <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-3">
+          <div className="border-t border-[#e0e7ef] bg-[#f8fafc] px-5 py-3">
             <p className="text-xs text-slate-400">
               Showing {articles.length} recent article records
             </p>
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {/* Right Side Cards */}
+        <div className="grid min-w-0 gap-4">
+
+          {/* Editorial Pipeline */}
+          <div className="rounded-2xl border border-[#e0e7ef] bg-white p-5 shadow-[0_3px_14px_rgba(16,40,63,0.045)]">
             <div className="mb-5 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.15em] text-teal-700">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#087f83]">
                   Workflow status
                 </p>
-                <h2 className="mt-1 text-lg font-bold tracking-tight text-[#10283f]">
+
+                <h2 className="mt-1 text-lg font-bold text-[#10283f]">
                   Editorial pipeline
                 </h2>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf6f3] text-[#087f83]">
                 <Icon name="check" className="h-5 w-5" />
               </div>
             </div>
 
-            <div className="grid gap-5">
+            <div className="grid gap-4">
               {pipeline.map((item) => (
                 <div key={item.title}>
                   <div className="mb-2 flex items-center justify-between gap-3">
                     <span className="text-sm font-medium text-slate-600">
                       {item.title}
                     </span>
+
                     <strong className="text-sm font-bold tabular-nums text-[#10283f]">
                       {item.value}
                     </strong>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+
+                  <div className="h-2 overflow-hidden rounded-full bg-[#edf1f5]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-400 transition-all duration-700"
-                      style={{ width: `${(item.value / 5) * 100}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-[#087f83] to-[#aee5d5] transition-all duration-700"
+                      style={{
+                        width: `${(item.value / 5) * 100}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -426,63 +452,72 @@ function Dashboard({ onNavigate, role }) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
+          {/* Upcoming Deadlines */}
+          <div className="rounded-2xl border border-[#e0e7ef] bg-white p-5 shadow-[0_3px_14px_rgba(16,40,63,0.045)]">
+            <div className="mb-3 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.15em] text-teal-700">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#087f83]">
                   Important dates
                 </p>
-                <h2 className="mt-1 text-lg font-bold tracking-tight text-[#10283f]">
+
+                <h2 className="mt-1 text-lg font-bold text-[#10283f]">
                   Upcoming issue deadlines
                 </h2>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf6f3] text-[#087f83]">
                 <Icon name="calendar" className="h-5 w-5" />
               </div>
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center justify-between gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50">
+
+              <div className="flex items-center justify-between gap-3 rounded-xl p-3 transition hover:bg-[#f3f6fa]">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-amber-50 text-amber-700">
                     <span className="text-[10px] font-bold uppercase">Nov</span>
                     <span className="text-sm font-bold">30</span>
                   </div>
+
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-[#10283f]">
                       Quality Management
                     </p>
+
                     <p className="mt-1 text-xs text-slate-400">
                       Issue deadline
                     </p>
                   </div>
                 </div>
+
                 <span className="whitespace-nowrap text-xs font-semibold text-slate-500">
                   30 Nov 2026
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl p-3 transition-colors hover:bg-slate-50">
+              <div className="flex items-center justify-between gap-3 rounded-xl p-3 transition hover:bg-[#f3f6fa]">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                      <span className="text-[10px] font-bold uppercase">Dec</span>
-                      <span className="text-sm font-bold">06</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#10283f]">
-                        BLQ-005
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Quality in everyday practice
-                      </p>
-                    </div>
+                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-[#eaf6f3] text-[#087f83]">
+                    <span className="text-[10px] font-bold uppercase">Dec</span>
+                    <span className="text-sm font-bold">06</span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[#10283f]">
+                      BLQ-005
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-400">
+                      Quality in everyday practice
+                    </p>
                   </div>
                 </div>
+
                 <span className="whitespace-nowrap text-xs font-semibold text-slate-500">
                   06 Dec 2026
                 </span>
               </div>
+
             </div>
           </div>
         </div>

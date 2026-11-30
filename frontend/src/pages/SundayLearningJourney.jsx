@@ -20,6 +20,12 @@ const initialSessions = [
     id: "QL26/310",
     title: "Supply chain resilience",
     speaker: "Dr Sanjit Singh Lamba",
+    sessionType: "Technical Session",
+    designation: "",
+    organization: "",
+    keyMessage: "",
+    regulatory: "",
+    reflection: "",
     date: "2026-10-25",
     bulletin: "BLQ-004",
     status: "Reviewed",
@@ -32,6 +38,12 @@ const initialSessions = [
     id: "QL26/309",
     title: "AI-driven pharmaceutical quality control",
     speaker: "Mr Amit Guru",
+    sessionType: "Technical Session",
+    designation: "",
+    organization: "",
+    keyMessage: "",
+    regulatory: "",
+    reflection: "",
     date: "2026-10-18",
     bulletin: "BLQ-004",
     status: "Reviewed",
@@ -44,6 +56,12 @@ const initialSessions = [
     id: "QL26/308",
     title: "Problem solving through scientific root cause analysis, validation and CAPA effectiveness",
     speaker: "Dr Govind Shankar Pande",
+    sessionType: "Technical Session",
+    designation: "",
+    organization: "",
+    keyMessage: "",
+    regulatory: "",
+    reflection: "",
     date: "2026-10-11",
     bulletin: "BLQ-004",
     status: "Reviewed",
@@ -56,6 +74,12 @@ const initialSessions = [
     id: "QL26/307",
     title: "Purpose and importance of vendor qualification in achieving consistent quality",
     speaker: "Dr Subhash Pande",
+    sessionType: "Technical Session",
+    designation: "",
+    organization: "",
+    keyMessage: "",
+    regulatory: "",
+    reflection: "",
     date: "2026-10-04",
     bulletin: "BLQ-004",
     status: "Reviewed",
@@ -78,10 +102,18 @@ const statuses = [
 const emptyForm = {
   title: "",
   speaker: "",
+  sessionType: "",
+  season: "",
+  number: "",
+  designation: "",
+  organization: "",
   date: "",
   bulletin: "",
   summary: "",
+  keyMessage: "",
   learnings: "",
+  regulatory: "",
+  reflection: "",
   source: "",
   documents: "",
 };
@@ -94,10 +126,14 @@ function SundayLearningJourney() {
   const [speakerFilter, setSpeakerFilter] = useState("All speakers");
   const [view, setView] = useState("sessions");
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [customSpeaker, setCustomSpeaker] = useState(false);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
-  const [calendarMonth, setCalendarMonth] = useState(9);
+ const [calendarDate, setCalendarDate] = useState(
+  new Date(2026, 9, 1)
+);
 
   const filteredSessions = useMemo(() => {
     return sessions.filter((item) => {
@@ -126,12 +162,26 @@ function SundayLearningJourney() {
     setError("");
   };
 
+  const openEditSession = (item) => {
+  setForm({
+    ...emptyForm,
+    ...item,
+  });
+
+  setEditingId(item.id);
+  setCustomSpeaker(!speakers.includes(item.speaker));
+  setSelected(null);
+  setShowForm(true);
+  setError("");
+};
+
   const saveSession = (e) => {
     e.preventDefault();
 
     if (
       !form.title.trim() ||
-      !form.speaker ||
+      !form.speaker.trim() ||
+      !form.sessionType ||
       !form.date ||
       !form.bulletin ||
       !form.summary.trim()
@@ -140,13 +190,28 @@ function SundayLearningJourney() {
       return;
     }
 
-    const newSession = {
-      ...form,
-      id: `QL26/${311 + sessions.length - initialSessions.length}`,
-      status: "Draft",
-    };
+    if (editingId) {
+  const updatedSession = {
+    ...form,
+    id: editingId,
+  };
 
-    setSessions((prev) => [newSession, ...prev]);
+  setSessions((prev) =>
+    prev.map((item) =>
+      item.id === editingId ? updatedSession : item
+    )
+  );
+} else {
+  const newSession = {
+    ...form,
+    id: `QL26/${311 + sessions.length - initialSessions.length}`,
+    status: "Draft",
+  };
+
+  setSessions((prev) => [newSession, ...prev]);
+}
+
+setEditingId(null);
     setForm(emptyForm);
     setShowForm(false);
     setError("");
@@ -160,6 +225,17 @@ function SundayLearningJourney() {
       prev?.id === id ? { ...prev, status } : prev
     );
   };
+
+  const deleteSession = (id) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this session?"
+  );
+
+  if (!confirmed) return;
+
+  setSessions((prev) => prev.filter((item) => item.id !== id));
+  setSelected(null);
+};
 
   const generateSummary = () => {
     if (!selected) return;
@@ -184,15 +260,19 @@ function SundayLearningJourney() {
     }));
   };
 
-  const monthName = new Date(2026, calendarMonth).toLocaleString("en-IN", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthName = calendarDate.toLocaleString("en-IN", {
+  month: "long",
+  year: "numeric",
+});
 
-  const calendarSessions = sessions.filter((item) => {
-    const date = new Date(item.date + "T00:00:00");
-    return date.getMonth() === calendarMonth && date.getFullYear() === 2026;
-  });
+const calendarSessions = sessions.filter((item) => {
+  const date = new Date(item.date + "T00:00:00");
+
+  return (
+    date.getMonth() === calendarDate.getMonth() &&
+    date.getFullYear() === calendarDate.getFullYear()
+  );
+});
 
   const formatDate = (date) =>
     date
@@ -212,7 +292,7 @@ function SundayLearningJourney() {
           padding-bottom: 30px;
         }
         .slj-header {
-          background: linear-gradient(120deg,#142b49,#087f86);
+         background: linear-gradient(120deg, #142b49, #244f78);
           color: white;
           padding: 26px 28px;
           border-radius: 16px;
@@ -254,7 +334,24 @@ function SundayLearningJourney() {
           font-size: 13px;
           cursor: pointer;
         }
-        .slj-primary { background:#087f86; color:white; }
+        .slj-primary {
+  background: #244f78;
+  color: white;
+  box-shadow: 0 3px 8px #244f7825;
+}
+
+.slj-primary:hover {
+  background: #193b5e;
+}
+        .slj-danger {
+  background: #fff1f0;
+  color: #c0392b;
+  border: 1px solid #f3c5c1;
+}
+
+.slj-danger:hover {
+  background: #ffe2df;
+}
         .slj-secondary { background:white; color:#26435a; border:1px solid #dce5eb; }
         .slj-filters {
           display:grid;
@@ -277,10 +374,12 @@ function SundayLearningJourney() {
           background:white;
           outline:none;
         }
-        .slj-input:focus, .slj-select:focus, .slj-textarea:focus {
-          border-color:#07878a;
-          box-shadow:0 0 0 3px #07878a15;
-        }
+       .slj-input:focus,
+.slj-select:focus,
+.slj-textarea:focus {
+  border-color: #386fa8;
+  box-shadow: 0 0 0 3px #386fa815;
+}
         .slj-table-wrap {
           background:white;
           border:1px solid #e3eaf0;
@@ -307,7 +406,9 @@ function SundayLearningJourney() {
           font-weight:750;
           cursor:pointer;
         }
-        .slj-title:hover { color:#07878a; }
+        .slj-title:hover {
+  color: #386fa8;
+}
         .slj-id { display:block; color:#8795a3; font-size:11px; margin-top:5px; }
         .slj-status {
           display:inline-block;
@@ -394,9 +495,18 @@ function SundayLearningJourney() {
             Session calendar
           </button>
         </div>
-        <button className="slj-btn slj-primary" onClick={() => setShowForm(true)}>
-          + New session
-        </button>
+        <button
+  className="slj-btn slj-primary"
+  onClick={() => {
+    setForm(emptyForm);
+    setEditingId(null);
+    setCustomSpeaker(false);
+    setError("");
+    setShowForm(true);
+  }}
+>
+  + New session
+</button>
       </div>
 
       <div className="slj-filters">
@@ -416,7 +526,11 @@ function SundayLearningJourney() {
         </select>
         <select className="slj-select" value={speakerFilter} onChange={(e) => setSpeakerFilter(e.target.value)}>
           <option>All speakers</option>
-          {speakers.map((item) => <option key={item}>{item}</option>)}
+          {[...new Set([...speakers, ...sessions.map((item) => item.speaker)])]
+  .filter(Boolean)
+  .map((item) => (
+    <option key={item} value={item}>{item}</option>
+  ))}
         </select>
       </div>
 
@@ -456,9 +570,23 @@ function SundayLearningJourney() {
       ) : (
         <div className="slj-table-wrap">
           <div className="slj-calendar-head">
-            <button className="slj-btn slj-secondary" onClick={() => setCalendarMonth((m) => Math.max(0, m - 1))}>←</button>
+           <button
+  className="slj-btn slj-secondary"
+  onClick={() => {
+    setCalendarDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  }}
+>
+  ←
+</button>
             <strong>{monthName}</strong>
-            <button className="slj-btn slj-secondary" onClick={() => setCalendarMonth((m) => Math.min(11, m + 1))}>→</button>
+            <button
+  className="slj-btn slj-secondary"
+  onClick={() => {
+    setCalendarDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  }}
+>
+  →
+</button>
           </div>
           <div className="slj-calendar-list">
             {calendarSessions.map((item) => (
@@ -478,19 +606,103 @@ function SundayLearningJourney() {
       {showForm && (
         <div className="slj-overlay" onClick={() => setShowForm(false)}>
           <form className="slj-modal" onSubmit={saveSession} onClick={(e) => e.stopPropagation()}>
-            <h2>New session</h2>
+            <h2>{editingId ? "Edit session" : "New session"}</h2>
             <div className="slj-form-grid">
               <div className="slj-field full">
                 <label>Session title *</label>
                 <input className="slj-input" value={form.title} onChange={(e) => updateForm("title", e.target.value)} placeholder="Enter session title" />
               </div>
               <div className="slj-field">
-                <label>Speaker *</label>
-                <select className="slj-select" value={form.speaker} onChange={(e) => updateForm("speaker", e.target.value)}>
-                  <option value="">Select speaker</option>
-                  {speakers.map((s) => <option key={s}>{s}</option>)}
-                </select>
-              </div>
+  <label>Speaker *</label>
+  <select
+    className="slj-select"
+    value={customSpeaker ? "Other" : form.speaker}
+    onChange={(e) => {
+      if (e.target.value === "Other") {
+        setCustomSpeaker(true);
+        updateForm("speaker", "");
+      } else {
+        setCustomSpeaker(false);
+        updateForm("speaker", e.target.value);
+      }
+    }}
+  >
+    <option value="">Select speaker</option>
+    {speakers.map((s) => (
+      <option key={s} value={s}>{s}</option>
+    ))}
+    <option value="Other">Other / Enter manually</option>
+  </select>
+
+  {customSpeaker && (
+    <input
+      className="slj-input"
+      style={{ marginTop: 9 }}
+      value={form.speaker}
+      onChange={(e) => updateForm("speaker", e.target.value)}
+      placeholder="Enter speaker name"
+    />
+  )}
+</div>
+
+               <div className="slj-field">
+  <label>Speaker Designation</label>
+  <input
+    className="slj-input"
+    type="text"
+    value={form.designation}
+    onChange={(e) => updateForm("designation", e.target.value)}
+    placeholder="e.g. Senior Quality Manager"
+  />
+</div>
+
+<div className="slj-field">
+  <label>Speaker Organization</label>
+  <input
+    className="slj-input"
+    type="text"
+    value={form.organization}
+    onChange={(e) => updateForm("organization", e.target.value)}
+    placeholder="e.g. ABC Pharmaceuticals"
+  />
+</div>
+
+              <div className="slj-field">
+  <label>Session Type *</label>
+  <select
+    className="slj-select"
+    value={form.sessionType}
+    onChange={(e) => updateForm("sessionType", e.target.value)}
+  >
+    <option value="">Select session type</option>
+    <option value="Mentor Talk">Mentor Talk</option>
+    <option value="Technical Session">Technical Session</option>
+    <option value="Panel Discussion">Panel Discussion</option>
+    <option value="Community Learning">Community Learning</option>
+  </select>
+</div>
+
+<div className="slj-field">
+  <label>Season</label>
+  <input
+    className="slj-input"
+    value={form.season}
+    onChange={(e) => updateForm("season", e.target.value)}
+    placeholder="e.g. Season 2026"
+  />
+</div>
+
+<div className="slj-field">
+  <label>Session Number</label>
+  <input
+    className="slj-input"
+    type="number"
+    min="1"
+    value={form.number}
+    onChange={(e) => updateForm("number", e.target.value)}
+    placeholder="e.g. 01"
+  />
+</div>
               <div className="slj-field">
                 <label>Session date *</label>
                 <input type="date" className="slj-input" value={form.date} onChange={(e) => updateForm("date", e.target.value)} />
@@ -506,10 +718,45 @@ function SundayLearningJourney() {
                 <label>Session summary *</label>
                 <textarea className="slj-textarea" value={form.summary} onChange={(e) => updateForm("summary", e.target.value)} placeholder="Enter session summary" />
               </div>
+
+              <div className="slj-field">
+  <label>Key Message</label>
+  <textarea
+    className="slj-textarea"
+    value={form.keyMessage}
+    onChange={(e) => updateForm("keyMessage", e.target.value)}
+    placeholder="Enter the key message of this session..."
+    rows={3}
+  />
+</div>
+
               <div className="slj-field full">
                 <label>Key learnings</label>
                 <textarea className="slj-textarea" value={form.learnings} onChange={(e) => updateForm("learnings", e.target.value)} placeholder="Record key learnings" />
               </div>
+
+              <div className="slj-field">
+  <label>Regulatory Learning</label>
+  <textarea
+    className="slj-textarea"
+    value={form.regulatory}
+    onChange={(e) => updateForm("regulatory", e.target.value)}
+    placeholder="Enter regulatory learnings from this session..."
+    rows={3}
+  />
+</div>
+
+<div className="slj-field">
+  <label>Leadership Reflection</label>
+  <textarea
+    className="slj-textarea"
+    value={form.reflection}
+    onChange={(e) => updateForm("reflection", e.target.value)}
+    placeholder="Enter leadership insights and reflections..."
+    rows={3}
+  />
+</div>
+
               <div className="slj-field">
                 <label>Supporting source</label>
                 <input className="slj-input" value={form.source} onChange={(e) => updateForm("source", e.target.value)} placeholder="Source / reference" />
@@ -521,8 +768,22 @@ function SundayLearningJourney() {
             </div>
             {error && <div className="slj-error">{error}</div>}
             <div className="slj-modal-footer">
-              <button type="button" className="slj-btn slj-secondary" onClick={() => setShowForm(false)}>Cancel</button>
-              <button type="submit" className="slj-btn slj-primary">Save session</button>
+             <button
+  type="button"
+  className="slj-btn slj-secondary"
+  onClick={() => {
+    setShowForm(false);
+    setEditingId(null);
+    setCustomSpeaker(false);
+    setForm(emptyForm);
+    setError("");
+  }}
+>
+  Cancel
+</button>
+              <button type="submit" className="slj-btn slj-primary">
+  {editingId ? "Update session" : "Save session"}
+</button>
             </div>
           </form>
         </div>
@@ -535,18 +796,59 @@ function SundayLearningJourney() {
             <p style={{ color: "#728292", fontSize: 13 }}>
               {selected.id} · {selected.speaker} · {formatDate(selected.date)}
             </p>
+             
+             <div className="slj-detail">
+  <small>Speaker Designation</small>
+  <p>{selected.designation || "Not specified"}</p>
+</div>
+
+<div className="slj-detail">
+  <small>Speaker Organization</small>
+  <p>{selected.organization || "Not specified"}</p>
+</div>
+
             <div className="slj-detail">
               <small>Linked bulletin</small>
               <p>{selected.bulletin}</p>
             </div>
+
+            <div className="slj-detail">
+  <small>Season</small>
+  <p>{selected.season || "Not specified"}</p>
+</div>
+
+<div className="slj-detail">
+  <small>Session Number</small>
+  <p>{selected.number || "Not specified"}</p>
+</div>
+            <div className="slj-detail">
+  <small>Session Type</small>
+  <p>{selected.sessionType || "Not specified"}</p>
+</div>
             <div className="slj-detail">
               <small>Session summary</small>
               <p>{selected.summary || "No summary recorded."}</p>
             </div>
+
+            <div className="slj-detail">
+  <small>Key Message</small>
+  <p>{selected.keyMessage || "No key message recorded."}</p>
+</div>
             <div className="slj-detail">
               <small>Key learnings</small>
               <p>{selected.learnings || "No key learnings recorded."}</p>
             </div>
+
+            <div className="slj-detail">
+  <small>Regulatory Learning</small>
+  <p>{selected.regulatory || "No regulatory learning recorded."}</p>
+</div>
+
+<div className="slj-detail">
+  <small>Leadership Reflection</small>
+  <p>{selected.reflection || "No leadership reflection recorded."}</p>
+</div>
+
             <div className="slj-detail">
               <small>Supporting source</small>
               <p>{selected.source || "No source added."}</p>
@@ -561,6 +863,20 @@ function SundayLearningJourney() {
             </div>
             <div className="slj-modal-footer" style={{ justifyContent: "space-between" }}>
               <button className="slj-btn slj-secondary" onClick={() => setSelected(null)}>Close</button>
+              <button
+  className="slj-btn slj-primary"
+  onClick={() => openEditSession(selected)}
+>
+  Edit Session
+</button>
+
+<button
+  className="slj-btn slj-danger"
+  onClick={() => deleteSession(selected.id)}
+>
+  Delete Session
+</button>
+
               <div className="slj-actions">
                 <button className="slj-btn slj-secondary" onClick={generateSummary}>Generate Rule-Based Summary</button>
                 {selected.status !== "Reviewed" && (
