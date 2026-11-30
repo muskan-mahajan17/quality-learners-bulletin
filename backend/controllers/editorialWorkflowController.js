@@ -1,7 +1,9 @@
-
+const bcrypt = require("bcrypt");
+const { pool } = require("../config/db");
 const Workflow = require("../models/EditorialWorkflow");
 const User = require("../models/User");
 const Submission = require("../models/Submission");
+const { recordESignatureAudit } = require("../services/esignAuditService");
 
 const REVIEW_STATUSES = [
   "Approved",
@@ -31,6 +33,36 @@ const isCompletedReview = (status) => {
   return REVIEW_STATUSES.includes(
     String(status || "").trim()
   );
+};
+
+const verifySignerPassword = async (userId, esignPassword) => {
+  const [rows] = await pool.execute(
+    "SELECT id, password, status FROM users WHERE id = ?",
+    [userId]
+  );
+
+  if (rows.length === 0 || rows[0].status !== "Active") {
+    return {
+      ok: false,
+      status: 401,
+      message: "Signer account not found or inactive",
+    };
+  }
+
+  const valid = await bcrypt.compare(
+    String(esignPassword || ""),
+    rows[0].password
+  );
+
+  if (!valid) {
+    return {
+      ok: false,
+      status: 401,
+      message: "E-signature failed: invalid password",
+    };
+  }
+
+  return { ok: true };
 };
 
 // CREATE WORKFLOW
@@ -242,8 +274,9 @@ const getWorkflowById = async (req, res) => {
   }
 };
 
-// REVIEWER DECISION
+// REVIEWER DECISION (WITH E-SIGN + AUDIT LOG IN TRANSACTION)
 const updateReviewerDecision = async (req, res) => {
+  const conn = await pool.getConnection();
   try {
     const user = await getLoggedInUser(req);
 
@@ -262,7 +295,12 @@ const updateReviewerDecision = async (req, res) => {
     }
 
     const id = Number(req.params.id);
-    const { review_status, reviewer_comments } = req.body;
+    const {
+      review_status,
+      reviewer_comments,
+      esign_password,
+      signature_meaning,
+    } = req.body;
 
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
@@ -278,9 +316,35 @@ const updateReviewerDecision = async (req, res) => {
       });
     }
 
-    const workflow = await Workflow.getWorkflowById(id);
+    if (
+      !esign_password ||
+      !signature_meaning ||
+      !String(signature_meaning).trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "E-signature password and signature meaning are required",
+      });
+    }
+
+    const signCheck = await verifySignerPassword(user.id, esign_password);
+    if (!signCheck.ok) {
+      return res.status(signCheck.status).json({
+        success: false,
+        message: signCheck.message,
+      });
+    }
+
+    await conn.beginTransaction();
+
+    const [rows] = await conn.execute(
+      "SELECT * FROM editorial_workflows WHERE id = ? FOR UPDATE",
+      [id]
+    );
+    const workflow = rows[0];
 
     if (!workflow) {
+      await conn.rollback();
       return res.status(404).json({
         success: false,
         message: "Workflow not found",
@@ -291,6 +355,7 @@ const updateReviewerDecision = async (req, res) => {
       workflow.reviewer_email?.trim().toLowerCase() !==
       user.email?.trim().toLowerCase()
     ) {
+      await conn.rollback();
       return res.status(403).json({
         success: false,
         message: "This review is not assigned to you",
@@ -298,45 +363,74 @@ const updateReviewerDecision = async (req, res) => {
     }
 
     if (isCompletedReview(workflow.review_status)) {
+      await conn.rollback();
       return res.status(409).json({
         success: false,
         message: "You have already submitted your review decision",
       });
     }
 
-    const updated = await Workflow.updateReviewerDecision(
-      id,
-      review_status,
-      reviewer_comments || null
+    const prevStatus = workflow.review_status || "Pending";
+
+    const [updateRes] = await conn.execute(
+      `UPDATE editorial_workflows
+       SET review_status = ?, reviewer_comments = ?
+       WHERE id = ?`,
+      [review_status, reviewer_comments || null, id]
     );
 
-    if (!updated) {
+    if (!updateRes.affectedRows) {
+      await conn.rollback();
       return res.status(400).json({
         success: false,
         message: "Reviewer decision was not saved",
       });
     }
 
+    const signedAt = new Date();
+    const audit = await recordESignatureAudit(
+      {
+        userId: user.id,
+        roleName: user.role,
+        entityType: "SUBMISSION",
+        entityId: workflow.submission_id,
+        actionCode: "REVIEWER_DECISION",
+        fromStatus: prevStatus,
+        toStatus: review_status,
+        signatureMeaning: String(signature_meaning).trim(),
+        signedAt,
+      },
+      conn
+    );
+
+    await conn.commit();
+
     return res.status(200).json({
       success: true,
-      message: "Reviewer decision submitted successfully",
+      message: "Reviewer decision e-signed and submitted successfully",
       signed_by: user.full_name,
       role: user.role,
       decision: review_status,
-      signed_at: new Date().toISOString(),
+      signed_at: signedAt.toISOString(),
+      signature_hash: audit.signatureHash,
+      audit_id: audit.auditId,
     });
   } catch (error) {
+    await conn.rollback();
     console.error("Reviewer decision error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to submit reviewer decision",
     });
+  } finally {
+    conn.release();
   }
 };
 
-// EDITOR-IN-CHIEF DECISION
+// EDITOR-IN-CHIEF DECISION (WITH E-SIGN + AUDIT LOG IN TRANSACTION)
 const updateEditorInChiefDecision = async (req, res) => {
+  const conn = await pool.getConnection();
   try {
     const user = await getLoggedInUser(req);
 
@@ -355,7 +449,12 @@ const updateEditorInChiefDecision = async (req, res) => {
     }
 
     const id = Number(req.params.id);
-    const { eic_status, eic_comments } = req.body;
+    const {
+      eic_status,
+      eic_comments,
+      esign_password,
+      signature_meaning,
+    } = req.body;
 
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
@@ -371,65 +470,121 @@ const updateEditorInChiefDecision = async (req, res) => {
       });
     }
 
-    const workflow = await Workflow.getWorkflowById(id);
+    if (
+      !esign_password ||
+      !signature_meaning ||
+      !String(signature_meaning).trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "E-signature password and signature meaning are required",
+      });
+    }
+
+    const signCheck = await verifySignerPassword(user.id, esign_password);
+    if (!signCheck.ok) {
+      return res.status(signCheck.status).json({
+        success: false,
+        message: signCheck.message,
+      });
+    }
+
+    await conn.beginTransaction();
+
+    const [rows] = await conn.execute(
+      "SELECT * FROM editorial_workflows WHERE id = ? FOR UPDATE",
+      [id]
+    );
+    const workflow = rows[0];
 
     if (!workflow) {
+      await conn.rollback();
       return res.status(404).json({
         success: false,
         message: "Workflow not found",
       });
     }
 
-    const workflows = await Workflow.getAllBySubmissionId(
-      workflow.submission_id
+    const [allWfRows] = await conn.execute(
+      "SELECT * FROM editorial_workflows WHERE submission_id = ?",
+      [workflow.submission_id]
     );
 
-    if (!workflows.length) {
+    if (!allWfRows.length) {
+      await conn.rollback();
       return res.status(404).json({
         success: false,
         message: "No reviewer assignments found",
       });
     }
 
-    const pendingReviews = workflows.filter(
+    const pendingReviews = allWfRows.filter(
       (item) => !isCompletedReview(item.review_status)
     );
 
     if (pendingReviews.length > 0) {
+      await conn.rollback();
       return res.status(400).json({
         success: false,
         message: "All reviewers must submit their decisions first",
       });
     }
 
-    const updated = await Workflow.updateEditorInChiefDecision(
-      id,
-      eic_status,
-      eic_comments || null
+    const prevStatus = workflow.eic_status || "Pending";
+
+    const [updateRes] = await conn.execute(
+      `UPDATE editorial_workflows
+       SET eic_status = ?, eic_comments = ?
+       WHERE id = ?`,
+      [eic_status, eic_comments || null, id]
     );
 
-    if (!updated) {
+    if (!updateRes.affectedRows) {
+      await conn.rollback();
       return res.status(400).json({
         success: false,
         message: "EIC decision was not saved",
       });
     }
 
+    const signedAt = new Date();
+    const audit = await recordESignatureAudit(
+      {
+        userId: user.id,
+        roleName: user.role,
+        entityType: "SUBMISSION",
+        entityId: workflow.submission_id,
+        actionCode: "EIC_DECISION",
+        fromStatus: prevStatus,
+        toStatus: eic_status,
+        signatureMeaning: String(signature_meaning).trim(),
+        signedAt,
+      },
+      conn
+    );
+
+    await conn.commit();
+
     return res.status(200).json({
       success: true,
-      message: "Editor-in-Chief decision submitted successfully",
+      message: "Editor-in-Chief decision e-signed and submitted successfully",
       signed_by: user.full_name,
       role: user.role,
       decision: eic_status,
-      signed_at: new Date().toISOString(),
+      signed_at: signedAt.toISOString(),
+      signature_hash: audit.signatureHash,
+      audit_id: audit.auditId,
     });
   } catch (error) {
+    await conn.rollback();
     console.error("EIC decision error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to submit EIC decision",
     });
+  } finally {
+    conn.release();
   }
 };
 

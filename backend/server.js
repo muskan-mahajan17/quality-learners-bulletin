@@ -1,4 +1,3 @@
-
 // Import required packages
 const express = require("express");
 const cors = require("cors");
@@ -76,8 +75,30 @@ app.use("/api/permissions", permissionRoutes);
 // Register Dashboard APIs
 app.use("/api/dashboard", dashboardRoutes);
 
+// 404 handler for unknown routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error("Unhandled Server Error:", err);
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || "Internal server error",
+  });
+});
+
 // Start server after establishing database connection
 const startServer = async () => {
+  if (!process.env.JWT_SECRET) {
+    console.error("JWT_SECRET is missing in environment variables");
+    process.exit(1);
+  }
+
   await connectDB();
 
   const PORT = process.env.PORT || 5000;

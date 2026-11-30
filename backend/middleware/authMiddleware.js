@@ -58,6 +58,17 @@ const verifyAdmin = (req, res, next) => {
 
   next();
 };
+// Allow only System Administrator
+const verifySystemAdministrator = (req, res, next) => {
+  if (!req.user || req.user.role !== "System Administrator") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied. System Administrator permission required",
+    });
+  }
 
+  next();
+};
 module.exports = verifyToken;
 module.exports.verifyAdmin = verifyAdmin;
+module.exports.verifySystemAdministrator = verifySystemAdministrator;
