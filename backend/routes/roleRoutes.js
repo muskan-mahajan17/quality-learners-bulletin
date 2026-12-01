@@ -1,76 +1,21 @@
+const express = require("express");
+const router = express.Router();
 
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const {
+  createRole,
+  getAllRoles,
+  getRoleById,
+  updateRole,
+  deleteRole,
+} = require("../controllers/roleController");
 
-// Verify token and fetch latest user details from database
-const verifyToken = async (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
+const { verifyToken, verifyAdmin } = require("../middleware/authMiddleware");
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Access denied. Token is required",
-      });
-    }
+// Roles listing is available to authenticated staff/admin, mutations are Admin-only
+router.get("/", verifyToken, getAllRoles);
+router.get("/:id", verifyToken, verifyAdmin, getRoleById);
+router.post("/", verifyToken, verifyAdmin, createRole);
+router.put("/:id", verifyToken, verifyAdmin, updateRole);
+router.delete("/:id", verifyToken, verifyAdmin, deleteRole);
 
-    const token = authHeader.split(" ")[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await User.getById(decoded.id);
-
-    if (!user || user.status !== "Active") {
-      return res.status(401).json({
-        success: false,
-        message: "Account is inactive or no longer exists",
-      });
-    }
-
-    req.user = {
-      ...decoded,
-      id: user.id,
-      username: user.username,
-      role: user.role,
-    };
-
-    next();
-  } catch (error) {
-    console.error("Authentication Error:", error.message);
-
-    return res.status(401).json({
-      success: false,
-      message: "Invalid token or authentication failed",
-    });
-  }
-};
-
-// Allow Admin role
-const verifyAdmin = (req, res, next) => {
-  if (!req.user || req.user.role !== "Admin") {
-    return res.status(403).json({
-      success: false,
-      message: "Access denied. Admin permission required",
-    });
-  }
-
-  next();
-};
-
-// Allow only System Administrator
-const verifySystemAdministrator = (req, res, next) => {
-  if (
-    !req.user ||
-    req.user.role !== "System Administrator"
-  ) {
-    return res.status(403).json({
-      success: false,
-      message: "Access denied. System Administrator permission required",
-    });
-  }
-
-  next();
-};
-
-module.exports = verifyToken;
-module.exports.verifyAdmin = verifyAdmin;
-module.exports.verifySystemAdministrator = verifySystemAdministrator;
+module.exports = router;

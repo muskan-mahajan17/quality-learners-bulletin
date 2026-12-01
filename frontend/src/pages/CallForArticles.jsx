@@ -1,36 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { callAction, createCall, getBulletins, getCalls, getDirectory } from "../services/api";
+import { hasRole } from "../utils/rbac";
 
-const initialInvitations = [
-  {
-    id: 1,
-    ref: "CFA-006",
-    theme: "Quality Improvement & Regulatory Updates",
-    bulletin: "BLQ-006",
-    deadline: "2026-11-30",
-    responses: "3 / 5",
-    status: "Open",
-  },
-  {
-    id: 2,
-    ref: "CFA-005",
-    theme: "Quality in Everyday Practice",
-    bulletin: "BLQ-005",
-    deadline: "2026-12-06",
-    responses: "2 / 4",
-    status: "Open",
-  },
-  {
-    id: 3,
-    ref: "CFA-004",
-    theme: "From Capability to Culture",
-    bulletin: "BLQ-004",
-    deadline: "2026-10-20",
-    responses: "4 / 4",
-    status: "Closed",
-  },
-];
-
-const categories = [
+const categoriesList = [
   "Featured Technical Article",
   "Member Contribution",
   "Industry Insight",
@@ -42,514 +14,370 @@ const categories = [
   "Opinion Article",
 ];
 
-const contributors = [
-  "Demo Contributor",
-  "Pankaj Kumar Srivastava",
-  "Rajendra N. Dadhich",
-  "Dr Sanjit Singh Lamba",
-  "Dr Ashok Omray",
-  "Hari Vayas Bansal",
-  "Dr Subhash Pande",
-  "Dr Govind Shankar Pande",
-  "Mr Amit Guru",
-  "Udaykumar K Rakibe",
-];
-
-const statusStyles = {
-  Open: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Draft: "bg-amber-50 text-amber-700 ring-amber-200",
-  Closed: "bg-slate-100 text-slate-600 ring-slate-200",
-};
-
-const emptyForm = {
-  theme: "",
-  bulletin: "BLQ-006",
-  topics: "",
-  guidelines: "",
-  words: "",
-  references: "",
-  deadline: "",
-  coordinator: "",
-  categories: [],
-  targets: [],
-};
-
-function formatDate(value) {
-  if (!value) return "—";
-
-  return new Date(value + "T00:00:00").toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
+export default function CallForArticles({ role, onNavigate }) {
+  const isCoordinator = hasRole(role, "Editorial Coordinator");
+  const isAuthor = hasRole(role, "Contributor / Author");
+  const [calls, setCalls] = useState([]);
+  const [bulletins, setBulletins] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [selectedCall, setSelectedCall] = useState(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [toast, setToast] = useState("");
+  const [form, setForm] = useState({
+    bulletin_id: "",
+    theme: "",
+    topics: "",
+    guidelines: "",
+    word_count: "800–1,500 words",
+    reference_req: "Cite official regulatory and peer-reviewed sources",
+    deadline: "",
+    categories: ["Featured Technical Article"],
+    targets: [],
   });
-}
 
-function CallForArticles({ role }) {
-  const [invitations, setInvitations] = useState(initialInvitations);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All statuses");
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState(emptyForm);
-
-  const closeForm = () => {
-    setShowForm(false);
-    setFormData({ ...emptyForm });
+  const loadData = async () => {
+    try {
+      const [cRes, bRes, dRes] = await Promise.all([getCalls(), getBulletins(), getDirectory()]);
+      setCalls(cRes.calls || []);
+      const openBs = (bRes.bulletins || []).filter((b) => !["Published", "Archived"].includes(b.status));
+      setBulletins(openBs);
+      setMembers(dRes.members || []);
+      if (!form.bulletin_id && openBs[0]) {
+        setForm((p) => ({
+          ...p,
+          bulletin_id: String(openBs[0].id),
+          theme: openBs[0].theme || "",
+          deadline: openBs[0].submission_deadline ? String(openBs[0].submission_deadline).slice(0, 10) : "",
+        }));
+      }
+    } catch {
+      // ignore
+    }
   };
 
-  const updateField = (field, value) => {
-    setFormData((prev) => ({
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await createCall(form);
+      setToast(res.message);
+      setShowCreate(false);
+      await loadData();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleAction = async (id, action) => {
+    try {
+      const res = await callAction(id, action);
+      setToast(res.message);
+      setSelectedCall(res.call);
+      await loadData();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const toggleArr = (field, val) => {
+    setForm((prev) => ({
       ...prev,
-      [field]: value,
+      [field]: prev[field].includes(val) ? prev[field].filter((x) => x !== val) : [...prev[field], val],
     }));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (
-      !formData.theme.trim() ||
-      !formData.guidelines.trim() ||
-      !formData.deadline ||
-      !formData.coordinator.trim()
-    ) {
-      alert("Please fill all required fields.");
-      return;
-    }
-
-    if (!formData.categories.length || !formData.targets.length) {
-      alert(
-        "Select at least one article category and one target contributor."
-      );
-      return;
-    }
-
-    const nextNumber =
-      Math.max(
-        0,
-        ...invitations.map(
-          (item) => Number(item.ref.split("-")[1]) || 0
-        )
-      ) + 1;
-
-    const newInvitation = {
-      id: Date.now(),
-      ref: `CFA-${String(nextNumber).padStart(3, "0")}`,
-      theme: formData.theme.trim(),
-      bulletin: formData.bulletin,
-      deadline: formData.deadline,
-      responses: `0 / ${formData.targets.length}`,
-      status: "Draft",
-    };
-
-    setInvitations((prev) => [newInvitation, ...prev]);
-    setSearch("");
-    setStatusFilter("All statuses");
-    closeForm();
-  };
-
-  const filteredInvitations = invitations.filter((item) => {
-    const matchesSearch =
-      item.ref.toLowerCase().includes(search.toLowerCase()) ||
-      item.theme.toLowerCase().includes(search.toLowerCase()) ||
-      item.bulletin.toLowerCase().includes(search.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "All statuses" || item.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-[#087f83] focus:ring-4 focus:ring-teal-50";
-
-  const labelClass =
-    "mb-2 block text-sm font-semibold text-[#10283f]";
-
-  const optionClass =
-    "flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 transition hover:border-teal-300 hover:bg-teal-50/40";
-
   return (
-    <div className="min-h-screen space-y-7 pb-10">
-
-      {/* Page Heading */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[#10283f]">
-            Call for Articles
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Prepare invitations and track contributor responses.
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
+            Contributor Invitations
+          </p>
+          <h1 className="text-3xl font-bold text-[#10283f]">Call for Articles</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Prepare issue invitations, dispatch reminders, and track contributor responses.
           </p>
         </div>
 
-        {/* Create Invitation Button: Admin and Coordinator only */}
-        {(role === "admin" || role === "coord") && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087f83] to-[#0b9994] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-900/15 transition hover:-translate-y-0.5 hover:shadow-xl"
-          >
-            <span className="text-lg">+</span>
-            Create invitation
-          </button>
+        <button
+          type="button"
+          disabled={!isCoordinator}
+          title={isCoordinator ? "Create invitation" : "Only Editorial Coordinator can create invitations"}
+          onClick={() => setShowCreate(true)}
+          className="rounded-xl bg-[#087f83] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#06686b] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          + Create Invitation
+        </button>
+      </div>
+
+      {toast && (
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
+          <span>{toast}</span>
+          <button onClick={() => setToast("")} className="text-xs font-bold">✕</button>
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {calls.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-400">No invitations available.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Invitation</th>
+                  <th className="px-4 py-3">Bulletin</th>
+                  <th className="px-4 py-3">Deadline</th>
+                  <th className="px-4 py-3">Responses</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {calls.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCall(c)}
+                        className="font-bold text-[#087f83] hover:underline text-left"
+                      >
+                        {c.theme}
+                      </button>
+                      <p className="font-mono text-xs text-slate-400">{c.ref_code}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">{c.bulletin_ref || `BLQ-${c.bulletin_id}`}</td>
+                    <td className="px-4 py-3 text-slate-600">{c.deadline ? String(c.deadline).slice(0, 10) : "—"}</td>
+                    <td className="px-4 py-3 text-slate-600">{Object.keys(c.responses || {}).length} responses</td>
+                    <td className="px-4 py-3">
+                      <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">{c.status}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCall(c)}
+                        className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:border-[#087f83]"
+                      >
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {/* Search and Filter */}
-      <div className="flex flex-col justify-start gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:max-w-sm">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
-            ⌕
-          </span>
-
-          <input
-            type="text"
-            placeholder="Search invitations..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
-          />
-        </div>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
-        >
-          <option>All statuses</option>
-          <option>Draft</option>
-          <option>Open</option>
-          <option>Closed</option>
-        </select>
-      </div>
-
-      {/* Invitation Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80">
-                {[
-                  "Invitation",
-                  "Bulletin",
-                  "Deadline",
-                  "Responses",
-                  "Status",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-100">
-              {filteredInvitations.map((item) => (
-                <tr
-                  key={item.id}
-                  className="transition hover:bg-teal-50/30"
-                >
-                  <td className="px-6 py-5">
-                    <div className="font-semibold text-[#10283f]">
-                      {item.theme}
-                    </div>
-                    <div className="mt-1 text-xs font-medium text-slate-400">
-                      {item.ref}
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-5">
-                    <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                      {item.bulletin}
-                    </span>
-                  </td>
-
-                  <td className="px-6 py-5 text-sm text-slate-600">
-                    {formatDate(item.deadline)}
-                  </td>
-
-                  <td className="px-6 py-5 text-sm font-semibold text-slate-700">
-                    {item.responses}
-                  </td>
-
-                  <td className="px-6 py-5">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${statusStyles[item.status]}`}
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredInvitations.length === 0 && (
-                <tr>
-                  <td
-                    colSpan="5"
-                    className="px-6 py-12 text-center text-sm text-slate-400"
-                  >
-                    No invitations found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Create Invitation Modal */}
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#10283f]/60 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-
-            {/* Modal Header */}
-            <div className="relative flex shrink-0 items-center justify-between overflow-hidden bg-gradient-to-r from-[#10283f] to-[#087f83] px-7 py-6">
-              <div className="pointer-events-none absolute -right-8 -top-16 h-44 w-44 rounded-full border-[22px] border-white/10" />
-              <div className="pointer-events-none absolute right-36 -bottom-16 h-32 w-32 rounded-full bg-white/5" />
-
-              <div className="relative">
-                <h2 className="text-2xl font-bold tracking-tight text-white">
-                  Create invitation
-                </h2>
-                <p className="mt-1 text-sm text-teal-50/80">
-                  Enter invitation details and publication requirements.
+      {/* View Invitation Modal */}
+      {selectedCall && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="rounded-2xl bg-gradient-to-r from-[#10283f] to-[#145b65] p-6 text-white">
+              <div className="flex justify-between">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#aee5d5]">
+                  {selectedCall.ref_code} · {selectedCall.bulletin_ref || ""}
                 </p>
+                <button onClick={() => setSelectedCall(null)} className="text-lg">✕</button>
               </div>
-
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={closeForm}
-                aria-label="Close"
-                className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 text-2xl text-white transition-all duration-300 hover:rotate-90 hover:bg-white/10"
-              >
-                ×
-              </button>
+              <h2 className="mt-2 text-2xl font-bold">{selectedCall.theme}</h2>
+              <p className="mt-1 text-xs text-[#cee0ea]">
+                Submissions due {selectedCall.deadline ? String(selectedCall.deadline).slice(0, 10) : "—"}
+              </p>
             </div>
 
-            {/* Modal Form */}
-            <form
-              onSubmit={handleSubmit}
-              className="overflow-y-auto px-7 py-6"
-            >
-              <div className="space-y-6">
-
-                <div>
-                  <label className={labelClass}>
-                    Linked bulletin <span className="text-red-500">*</span>
-                  </label>
-
-                  <select
-                    required
-                    value={formData.bulletin}
-                    onChange={(e) =>
-                      updateField("bulletin", e.target.value)
-                    }
-                    className={inputClass}
-                  >
-                    <option value="BLQ-006">
-                      BLQ-006 · Quality Improvement & Regulatory Updates
-                    </option>
-                    <option value="ok">
-                      ok · Quality Management
-                    </option>
-                    <option value="BLQ-005">
-                      BLQ-005 · Quality in everyday practice
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className={labelClass}>
-                    Invitation theme <span className="text-red-500">*</span>
-                  </label>
-
-                  <input
-                    required
-                    value={formData.theme}
-                    onChange={(e) => updateField("theme", e.target.value)}
-                    placeholder="Enter invitation theme"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelClass}>Suggested topics</label>
-
-                  <textarea
-                    rows="3"
-                    value={formData.topics}
-                    onChange={(e) => updateField("topics", e.target.value)}
-                    placeholder="Enter suggested topics..."
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelClass}>
-                    Submission guidelines{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <textarea
-                    required
-                    rows="4"
-                    value={formData.guidelines}
-                    onChange={(e) =>
-                      updateField("guidelines", e.target.value)
-                    }
-                    placeholder="Enter submission guidelines..."
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelClass}>
-                    Word count requirements
-                  </label>
-
-                  <input
-                    value={formData.words}
-                    onChange={(e) => updateField("words", e.target.value)}
-                    placeholder="e.g. 1000–1500 words"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelClass}>
-                    Reference requirements
-                  </label>
-
-                  <input
-                    value={formData.references}
-                    onChange={(e) =>
-                      updateField("references", e.target.value)
-                    }
-                    placeholder="Enter reference requirements"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label className={labelClass}>
-                      Deadline <span className="text-red-500">*</span>
-                    </label>
-
-                    <input
-                      type="date"
-                      required
-                      value={formData.deadline}
-                      onChange={(e) =>
-                        updateField("deadline", e.target.value)
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>
-                      Coordinator <span className="text-red-500">*</span>
-                    </label>
-
-                    <input
-                      required
-                      value={formData.coordinator}
-                      onChange={(e) =>
-                        updateField("coordinator", e.target.value)
-                      }
-                      placeholder="Coordinator name"
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-
-                {/* Article Categories */}
-                <div className="border-t border-slate-100 pt-6">
-                  <label className={labelClass}>
-                    Article categories{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {categories.map((category) => (
-                      <label
-                        key={category}
-                        className={optionClass}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={formData.categories.includes(category)}
-                          onChange={(e) => {
-                            const next = e.target.checked
-                              ? [...formData.categories, category]
-                              : formData.categories.filter(
-                                  (item) => item !== category
-                                );
-
-                            updateField("categories", next);
-                          }}
-                          className="h-4 w-4 shrink-0 accent-[#087f83]"
-                        />
-                        {category}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Target Contributors */}
-                <div className="border-t border-slate-100 pt-6">
-                  <label className={labelClass}>
-                    Target contributors{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {contributors.map((contributor) => (
-                      <label
-                        key={contributor}
-                        className={optionClass}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={formData.targets.includes(contributor)}
-                          onChange={(e) => {
-                            const next = e.target.checked
-                              ? [...formData.targets, contributor]
-                              : formData.targets.filter(
-                                  (item) => item !== contributor
-                                );
-
-                            updateField("targets", next);
-                          }}
-                          className="h-4 w-4 shrink-0 accent-[#087f83]"
-                        />
-                        {contributor}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Modal Footer */}
-              <div className="mt-8 flex flex-col-reverse justify-end gap-3 border-t border-slate-200 pt-5 sm:flex-row">
+            <div className="mt-4 flex flex-wrap gap-2">
+              {selectedCall.status === "Draft" && (
                 <button
                   type="button"
-                  onClick={closeForm}
-                  className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                  disabled={!isCoordinator}
+                  onClick={() => handleAction(selectedCall.id, "send")}
+                  className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white disabled:opacity-45"
                 >
+                  Send In-App Invitations
+                </button>
+              )}
+              {selectedCall.status === "Open" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={!isCoordinator}
+                    onClick={() => handleAction(selectedCall.id, "remind")}
+                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-45"
+                  >
+                    Send Reminder
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isCoordinator}
+                    onClick={() => handleAction(selectedCall.id, "close")}
+                    className="rounded-xl border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-45"
+                  >
+                    Close Invitation
+                  </button>
+                </>
+              )}
+              {isAuthor && selectedCall.status === "Open" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleAction(selectedCall.id, "accept")}
+                    className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Accept Invitation
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAction(selectedCall.id, "decline")}
+                    className="rounded-xl border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700"
+                  >
+                    Decline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedCall.bulletin_id) {
+                        sessionStorage.setItem("qlb-prefill-bulletin", String(selectedCall.bulletin_id));
+                      }
+                      setSelectedCall(null);
+                      onNavigate?.("Article Submissions");
+                    }}
+                    className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Write Article →
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="mt-5 space-y-3 text-sm">
+              <div>
+                <p className="text-xs font-bold uppercase text-slate-400">Guidelines</p>
+                <p className="mt-1 text-slate-700">{selectedCall.guidelines}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs text-slate-400">Word Count</p>
+                  <p className="font-semibold">{selectedCall.word_count || "—"}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs text-slate-400">Categories</p>
+                  <p className="font-semibold">{(selectedCall.categories || []).join(", ") || "—"}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase text-slate-400">Recorded Responses</p>
+                {Object.keys(selectedCall.responses || {}).length === 0 ? (
+                  <p className="mt-1 text-xs text-slate-400">No responses yet.</p>
+                ) : (
+                  <div className="mt-2 space-y-1.5">
+                    {Object.entries(selectedCall.responses).map(([uname, info]) => (
+                      <div key={uname} className="flex justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs">
+                        <span className="font-semibold">{info.name || uname}</span>
+                        <span className="font-bold text-[#087f83]">{info.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Invitation Modal */}
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <h3 className="text-xl font-bold text-[#10283f]">Create Call for Articles</h3>
+              <button onClick={() => setShowCreate(false)} className="text-2xl text-slate-400">×</button>
+            </div>
+            <form onSubmit={handleCreate} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin *</label>
+                  <select
+                    value={form.bulletin_id}
+                    onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  >
+                    <option value="">Select bulletin</option>
+                    {bulletins.map((b) => (
+                      <option key={b.id} value={b.id}>{b.ref_code || `BLQ-${b.id}`} · {b.theme}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline *</label>
+                  <input
+                    type="date"
+                    value={form.deadline}
+                    onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Invitation Theme *</label>
+                  <input
+                    value={form.theme}
+                    onChange={(e) => setForm({ ...form, theme: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Guidelines *</label>
+                  <textarea
+                    rows={3}
+                    value={form.guidelines}
+                    onChange={(e) => setForm({ ...form, guidelines: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Categories</label>
+                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2.5">
+                    {categoriesList.map((cat) => (
+                      <label key={cat} className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={form.categories.includes(cat)}
+                          onChange={() => toggleArr("categories", cat)}
+                        />
+                        {cat}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Target Contributors</label>
+                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2.5">
+                    {members.map((m) => (
+                      <label key={m.id} className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={form.targets.includes(m.full_name)}
+                          onChange={() => toggleArr("targets", m.full_name)}
+                        />
+                        {m.full_name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
+                <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm">
                   Cancel
                 </button>
-
-                <button
-                  type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#087f83] to-[#0b9994] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-teal-900/15 transition hover:-translate-y-0.5 hover:shadow-lg"
-                >
-                  Create invitation
+                <button type="submit" className="rounded-xl bg-[#087f83] px-5 py-2 text-sm font-semibold text-white">
+                  Save Invitation
                 </button>
               </div>
             </form>
@@ -559,5 +387,3 @@ function CallForArticles({ role }) {
     </div>
   );
 }
-
-export default CallForArticles;

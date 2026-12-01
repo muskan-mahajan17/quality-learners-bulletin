@@ -1,9 +1,7 @@
-
 const { pool } = require("../config/db");
 const bcrypt = require("bcrypt");
 
 const User = {
-  // 1. Create User
   async create(userData) {
     const {
       username,
@@ -12,6 +10,7 @@ const User = {
       password,
       department,
       role,
+      status = "Active",
     } = userData;
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -25,16 +24,15 @@ const User = {
         fullName,
         email,
         hashedPassword,
-        department,
+        department || "General",
         role,
-        "Active",
+        ["Active", "Inactive"].includes(status) ? status : "Active",
       ]
     );
 
     return result;
   },
 
-  // 2. Get All Users
   async getAll() {
     const [users] = await pool.execute(
       `SELECT
@@ -53,7 +51,6 @@ const User = {
     return users;
   },
 
-  // 3. Get User By ID
   async getById(id) {
     const [users] = await pool.execute(
       `SELECT
@@ -73,26 +70,20 @@ const User = {
     return users[0];
   },
 
-  // 4. Update User
   async update(id, userData) {
-    const {
-      fullName,
-      email,
-      department,
-      role,
-    } = userData;
+    const fullName = userData.fullName || userData.full_name;
+    const { email, department, role, status } = userData;
 
     const [result] = await pool.execute(
       `UPDATE users
-       SET full_name = ?, email = ?, department = ?, role = ?
+       SET full_name = ?, email = ?, department = ?, role = ?, status = COALESCE(?, status)
        WHERE id = ?`,
-      [fullName, email, department, role, id]
+      [fullName, email, department || "General", role, status || null, id]
     );
 
     return result;
   },
 
-  // 5. Update User Status
   async updateStatus(id, status) {
     const [result] = await pool.execute(
       `UPDATE users
@@ -104,7 +95,6 @@ const User = {
     return result;
   },
 
-  // 6. Find User By Username
   async findByUsername(username) {
     const [users] = await pool.execute(
       `SELECT
@@ -124,7 +114,6 @@ const User = {
     return users[0];
   },
 
-  // 7. Reset User Password
   async resetPassword(id, newPassword) {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 

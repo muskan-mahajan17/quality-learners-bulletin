@@ -1,6 +1,32 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  createBulletin,
+  duplicateBulletin,
+  getBulletins,
+  updateBulletin,
+  updateBulletinStatus,
+} from "../services/api";
+import { hasRole } from "../utils/rbac";
 
-const issueStates = [
+const emptyForm = {
+  ref_code: "",
+  issue_number: "",
+  bulletin_title: "",
+  theme: "",
+  pub_month: "December",
+  pub_year: String(new Date().getFullYear()),
+  planned_date: "",
+  submission_deadline: "",
+  review_deadline: "",
+  chief_name: "Udaykumar K Rakibe",
+  editorial_team: "",
+  cover_message: "Learn • Un-Learn • Re-Learn™",
+  editorial_theme: "",
+  description: "",
+};
+
+const statusOptions = [
+  "All statuses",
   "Draft",
   "Open for Submissions",
   "Submissions Closed",
@@ -12,639 +38,480 @@ const issueStates = [
   "Archived",
 ];
 
-const emptyForm = {
-  ref: "",
-  number: "",
-  title: "",
-  theme: "",
-  month: "December",
-  year: "2026",
-  planned: "",
-  deadline: "",
-  reviewDeadline: "",
-  chief: "Udaykumar K Rakibe",
-  team: "",
-  cover: "",
-  editorialTheme: "",
-  description: "",
-};
-
-const initialBulletins = [
-  {
-    id: 6,
-    ref: "BLQ-006",
-    number: "December 2026",
-    title: "Quality Learners Bulletin – December 2026",
-    theme: "Quality Improvement & Regulatory Updates",
-    month: "December",
-    year: "2026",
-    planned: "2026-12-31",
-    deadline: "2026-11-10",
-    reviewDeadline: "",
-    chief: "Udaykumar K Rakibe",
-    team: "",
-    cover: "",
-    editorialTheme: "",
-    description: "",
-    status: "Open for Submissions",
-  },
-  {
-    id: 5,
-    ref: "BLQ-005",
-    number: "Issue 5",
-    title: "Quality Learners Bulletin Issue 5",
-    theme: "Quality in everyday practice",
-    month: "December",
-    year: "2026",
-    planned: "2026-12-20",
-    deadline: "2026-12-06",
-    reviewDeadline: "",
-    chief: "Udaykumar K Rakibe",
-    team: "",
-    cover: "",
-    editorialTheme: "",
-    description: "",
-    status: "Open for Submissions",
-    sample: true,
-  },
-  {
-    id: 4,
-    ref: "BLQ-004",
-    number: "Issue 4",
-    title: "Quality Learners™ Bulletin — Issue 4",
-    theme: "From Capability to Culture",
-    month: "November",
-    year: "2026",
-    planned: "2026-11-05",
-    deadline: "",
-    reviewDeadline: "",
-    chief: "Udaykumar K Rakibe",
-    team: "",
-    cover: "",
-    editorialTheme: "",
-    description: "",
-    status: "Published",
-  },
-  {
-    id: 3,
-    ref: "",
-    number: "January",
-    title: "Quality Monthly January",
-    theme: "Quality Management",
-    month: "January",
-    year: "2027",
-    planned: "2027-01-30",
-    deadline: "2026-11-30",
-    reviewDeadline: "",
-    chief: "Udaykumar K Rakibe",
-    team: "",
-    cover: "",
-    editorialTheme: "",
-    description: "",
-    status: "Draft",
-  },
+const months = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
 ];
 
-const inputClass =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-[#087f83] focus:ring-4 focus:ring-teal-50";
-
-const labelClass = "mb-2 block text-sm font-semibold text-slate-700";
-
-function Field({ label, required = false, children }) {
-  return (
-    <div>
-      <label className={labelClass}>
-        {label}
-        {required && <span className="ml-1 text-red-500">*</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function formatDate(date) {
-  if (!date) return "—";
-
-  const parsed = new Date(`${date}T00:00:00`);
-
-  if (Number.isNaN(parsed.getTime())) return "—";
-
-  return parsed.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function getStatusStyle(status) {
-  const styles = {
-    Draft: "bg-slate-100 text-slate-600",
-    "Open for Submissions": "bg-emerald-50 text-emerald-700",
-    "Submissions Closed": "bg-amber-50 text-amber-700",
-    "Content Under Review": "bg-blue-50 text-blue-700",
-    "Under Assembly": "bg-violet-50 text-violet-700",
-    "Under Final Review": "bg-indigo-50 text-indigo-700",
-    Approved: "bg-teal-50 text-teal-700",
-    Published: "bg-green-100 text-green-800",
-    Archived: "bg-slate-200 text-slate-600",
-  };
-
-  return styles[status] || "bg-slate-100 text-slate-600";
-}
-
-function BulletinManagement({ role }) {
-  const [bulletins, setBulletins] = useState(initialBulletins);
+export default function BulletinManagement({ role }) {
+  const canManage = hasRole(role, "Editorial Coordinator");
+  const [bulletins, setBulletins] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState(emptyForm);
+  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [selected, setSelected] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [toast, setToast] = useState("");
   const [error, setError] = useState("");
 
-  const filteredBulletins = useMemo(() => {
-    return bulletins.filter((bulletin) => {
-      const searchText = search.toLowerCase();
+  const loadBulletins = async () => {
+    try {
+      setLoading(true);
+      const res = await getBulletins();
+      setBulletins(res.bulletins || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      const matchesSearch = [
-        bulletin.ref,
-        bulletin.title,
-        bulletin.theme,
-      ].some((value) => value?.toLowerCase().includes(searchText));
+  useEffect(() => {
+    loadBulletins();
+  }, []);
 
-      const matchesStatus =
-        statusFilter === "All" || bulletin.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
+  const filtered = useMemo(() => {
+    return bulletins.filter((b) => {
+      const matchesStatus = statusFilter === "All statuses" || b.status === statusFilter;
+      const matchesSearch = `${b.ref_code || ""} ${b.bulletin_title} ${b.theme || ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+      return matchesStatus && matchesSearch;
     });
   }, [bulletins, search, statusFilter]);
 
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setError("");
+    setShowModal(true);
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const openEdit = (b) => {
+    setEditingId(b.id);
+    setForm({
+      ref_code: b.ref_code || "",
+      issue_number: b.issue_number || "",
+      bulletin_title: b.bulletin_title || "",
+      theme: b.theme || "",
+      pub_month: b.pub_month || "December",
+      pub_year: String(b.pub_year || 2026),
+      planned_date: b.planned_date ? String(b.planned_date).slice(0, 10) : "",
+      submission_deadline: b.submission_deadline ? String(b.submission_deadline).slice(0, 10) : "",
+      review_deadline: b.review_deadline ? String(b.review_deadline).slice(0, 10) : "",
+      chief_name: b.chief_name || "Udaykumar K Rakibe",
+      editorial_team: b.editorial_team || "",
+      cover_message: b.cover_message || "",
+      editorial_theme: b.editorial_theme || "",
+      description: b.description || "",
+    });
     setError("");
+    setShowModal(true);
+  };
 
-    const requiredFields = [
-      "title",
-      "theme",
-      "planned",
-      "deadline",
-      "reviewDeadline",
-      "year",
-      "chief",
-    ];
-
-    const hasMissingField = requiredFields.some(
-      (field) => !String(formData[field] || "").trim()
-    );
-
-    if (hasMissingField) {
-      setError("Please complete all required fields.");
-      return;
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      if (editingId) {
+        const res = await updateBulletin(editingId, form);
+        setToast(res.message);
+        if (selected?.id === editingId) setSelected(res.bulletin);
+      } else {
+        const res = await createBulletin(form);
+        setToast(res.message);
+      }
+      setShowModal(false);
+      await loadBulletins();
+    } catch (err) {
+      setError(err.message);
     }
+  };
 
-    if (
-      formData.deadline > formData.reviewDeadline ||
-      formData.reviewDeadline > formData.planned
-    ) {
-      setError(
-        "Submission deadline must be before the review deadline, and the review deadline must be before the planned publication date."
-      );
-      return;
+  const handleStatusChange = async (id, nextStatus) => {
+    try {
+      const res = await updateBulletinStatus(id, nextStatus);
+      setToast(res.message);
+      setSelected(res.bulletin);
+      await loadBulletins();
+    } catch (err) {
+      alert(err.message);
     }
-
-    const existingNumbers = bulletins.map(
-      (item) => Number(item.ref?.match(/BLQ-(\d+)/)?.[1] || 0)
-    );
-
-    const nextNumber = Math.max(0, ...existingNumbers) + 1;
-
-    const newBulletin = {
-      ...formData,
-      id: Date.now(),
-      ref:
-        formData.ref.trim() ||
-        `BLQ-${String(nextNumber).padStart(3, "0")}`,
-      status: "Draft",
-    };
-
-    setBulletins((previous) => [newBulletin, ...previous]);
-    setFormData(emptyForm);
-    setShowForm(false);
-    setError("");
   };
 
-  const openNewBulletin = () => {
-    setFormData(emptyForm);
-    setError("");
-    setShowForm(true);
-  };
-
-  const closeForm = () => {
-    setShowForm(false);
-    setFormData(emptyForm);
-    setError("");
+  const handleDuplicate = async (id) => {
+    try {
+      const res = await duplicateBulletin(id);
+      setToast(res.message);
+      await loadBulletins();
+    } catch (err) {
+      alert(err.message);
+    }
   };
 
   return (
-    <div className="min-h-screen space-y-7 pb-10">
-      {/* Page Heading */}
-      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+    <div className="space-y-6 pb-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[#10283f]">
-            Bulletin Management
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Create issues and manage their milestones.
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
+            Issue Setup & Milestones
+          </p>
+          <h1 className="text-3xl font-bold text-[#10283f]">Bulletin Management</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Create bulletin editions, set themes & chronological deadlines, and open/close submissions.
           </p>
         </div>
 
-        {(role === "admin" || role === "coord") && (
-          <button
-            type="button"
-            onClick={openNewBulletin}
-            className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#087f83] to-[#066b70] px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(8,127,131,0.20)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_25px_rgba(8,127,131,0.30)] active:translate-y-0"
+        <button
+          type="button"
+          disabled={!canManage}
+          title={canManage ? "Create new bulletin" : "Only Editorial Coordinator can create bulletins"}
+          onClick={openCreate}
+          className="rounded-xl bg-[#087f83] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#06686b] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          + New Bulletin
+        </button>
+      </div>
+
+      {toast && (
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
+          <span>{toast}</span>
+          <button onClick={() => setToast("")} className="text-xs font-bold">✕</button>
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap gap-3">
+          <input
+            type="search"
+            placeholder="Search reference, title or theme..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none"
+          />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
           >
-            <span className="text-xl leading-none transition-transform duration-300 group-hover:rotate-90">
-              +
-            </span>
-            New bulletin
-          </button>
+            {statusOptions.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+
+        {loading ? (
+          <p className="py-8 text-center text-sm text-slate-400">Loading bulletins...</p>
+        ) : filtered.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-400">No bulletins found.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Bulletin</th>
+                  <th className="px-4 py-3">Theme</th>
+                  <th className="px-4 py-3">Submissions Due</th>
+                  <th className="px-4 py-3">Planned Date</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((b) => (
+                  <tr key={b.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(b)}
+                        className="text-left font-bold text-[#087f83] hover:underline"
+                      >
+                        {b.bulletin_title}
+                      </button>
+                      <p className="font-mono text-xs text-slate-400">{b.ref_code || `BLQ-${b.id}`}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">{b.theme || "—"}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {b.submission_deadline ? String(b.submission_deadline).slice(0, 10) : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {b.planned_date ? String(b.planned_date).slice(0, 10) : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+                        {b.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 space-x-2 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(b)}
+                        className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:border-[#087f83]"
+                      >
+                        Manage
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {/* Search and Status Filter */}
-      <div className="flex flex-col justify-start gap-3 sm:flex-row sm:items-center">
-        <div className="relative">
-          <svg
-            className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth="1.8"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path strokeLinecap="round" d="m16 16 4 4" />
-          </svg>
-
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search bulletins..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-700 shadow-sm outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-[#087f83] focus:ring-4 focus:ring-teal-50 sm:w-72"
-          />
-        </div>
-
-        <select
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-          className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none transition-all duration-200 hover:border-slate-300 focus:border-[#087f83] focus:ring-4 focus:ring-teal-50 sm:w-56"
-        >
-          <option value="All">All statuses</option>
-
-          {issueStates.map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Bulletin Table */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(16,40,63,0.05)]">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-slate-200 bg-[#f7f9fc]">
-                <th className="px-6 py-5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Bulletin
-                </th>
-                <th className="px-6 py-5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Theme
-                </th>
-                <th className="px-6 py-5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Submissions due
-                </th>
-                <th className="px-6 py-5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Planned date
-                </th>
-                <th className="px-6 py-5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Status
-                </th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-100">
-              {filteredBulletins.map((bulletin) => (
-                <tr
-                  key={bulletin.id}
-                  className="group transition-colors duration-200 hover:bg-[#f5fbfa]"
-                >
-                  <td className="px-6 py-5">
-                    <div className="font-semibold leading-6 text-[#10283f] transition-colors group-hover:text-[#087f83]">
-                      {bulletin.title}
-                    </div>
-
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      {bulletin.ref && (
-                        <span className="text-xs font-medium text-slate-500">
-                          {bulletin.ref}
-                        </span>
-                      )}
-
-                      {bulletin.sample && (
-                        <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-700 ring-1 ring-amber-200">
-                          SAMPLE DATA
-                        </span>
-                      )}
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-5 text-sm leading-6 text-slate-600">
-                    {bulletin.theme || "—"}
-                  </td>
-
-                  <td className="px-6 py-5 text-sm font-medium text-slate-600">
-                    {formatDate(bulletin.deadline)}
-                  </td>
-
-                  <td className="px-6 py-5 text-sm font-medium text-slate-600">
-                    {formatDate(bulletin.planned)}
-                  </td>
-
-                  <td className="px-6 py-5">
-                    <span
-                      className={`inline-flex whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1 ring-inset ring-current/10 ${getStatusStyle(
-                        bulletin.status
-                      )}`}
-                    >
-                      {bulletin.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredBulletins.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-6 py-20 text-center">
-                    <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
-                      <svg
-                        className="h-7 w-7"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                      >
-                        <circle cx="11" cy="11" r="7" />
-                        <path strokeLinecap="round" d="m16 16 4 4" />
-                      </svg>
-                    </div>
-
-                    <p className="font-semibold text-slate-700">
-                      No bulletins found
-                    </p>
-
-                    <p className="mt-1 text-sm text-slate-400">
-                      Try changing your search or status filter.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Create Bulletin Modal */}
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#10283f]/60 p-3 backdrop-blur-sm sm:p-6">
-          <div className="my-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-white/60 bg-white shadow-[0_25px_80px_rgba(0,0,0,0.25)]">
-            {/* Modal Header */}
-            <div className="relative overflow-hidden bg-gradient-to-r from-[#10283f] via-[#163c52] to-[#087f83] px-6 py-6 text-white sm:px-8">
-              <div className="absolute -right-12 -top-20 h-56 w-56 rounded-full border border-white/10" />
-              <div className="absolute -right-2 -top-10 h-36 w-36 rounded-full border border-white/10" />
-
-              <div className="relative flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold tracking-tight">
-                    Create New Bulletin
-                  </h2>
-
-                  <p className="mt-2 text-sm text-slate-300">
-                    Add issue details and publication milestones.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={closeForm}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-2xl text-white transition hover:rotate-90 hover:bg-white/20"
-                  aria-label="Close form"
-                >
-                  ×
-                </button>
+      {/* Bulletin Detail Drawer / Modal */}
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+              <div>
+                <p className="font-mono text-xs font-bold text-[#087f83]">{selected.ref_code || `BLQ-${selected.id}`}</p>
+                <h2 className="text-xl font-bold text-[#10283f]">{selected.bulletin_title}</h2>
+                <p className="text-sm text-slate-500">{selected.theme}</p>
               </div>
+              <button onClick={() => setSelected(null)} className="text-2xl text-slate-400">×</button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-7 p-5 sm:p-8">
-              {error && (
-                <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  <span className="font-bold">!</span>
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {/* Bulletin Information */}
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <Field label="Bulletin reference">
-                  <input
-                    name="ref"
-                    value={formData.ref}
-                    onChange={handleChange}
-                    placeholder="Leave empty to generate the next reference"
-                    className={inputClass}
-                  />
-                </Field>
-
-                <Field label="Issue number">
-                  <input
-                    name="number"
-                    value={formData.number}
-                    onChange={handleChange}
-                    placeholder="Leave empty to use the next issue number"
-                    className={inputClass}
-                  />
-                </Field>
-
-                <div className="md:col-span-2">
-                  <Field label="Bulletin title" required>
-                    <input
-                      name="title"
-                      value={formData.title}
-                      onChange={handleChange}
-                      placeholder="Enter bulletin title"
-                      className={inputClass}
-                    />
-                  </Field>
-                </div>
-
-                <div className="md:col-span-2">
-                  <Field label="Issue theme" required>
-                    <input
-                      name="theme"
-                      value={formData.theme}
-                      onChange={handleChange}
-                      placeholder="Enter the main theme"
-                      className={inputClass}
-                    />
-                  </Field>
-                </div>
-
-                <Field label="Publication month">
-                  <select
-                    name="month"
-                    value={formData.month}
-                    onChange={handleChange}
-                    className={inputClass}
-                  >
-                    {[
-                      "January", "February", "March", "April",
-                      "May", "June", "July", "August",
-                      "September", "October", "November", "December",
-                    ].map((month) => (
-                      <option key={month} value={month}>
-                        {month}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-
-                <Field label="Publication year" required>
-                  <input
-                    type="number"
-                    name="year"
-                    value={formData.year}
-                    onChange={handleChange}
-                    className={inputClass}
-                  />
-                </Field>
-              </div>
-
-              <div className="border-t border-slate-100" />
-
-              {/* Publication Dates */}
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <Field label="Planned publication" required>
-                  <input
-                    type="date"
-                    name="planned"
-                    value={formData.planned}
-                    onChange={handleChange}
-                    className={inputClass}
-                  />
-                </Field>
-
-                <Field label="Submission deadline" required>
-                  <input
-                    type="date"
-                    name="deadline"
-                    value={formData.deadline}
-                    onChange={handleChange}
-                    className={inputClass}
-                  />
-                </Field>
-
-                <Field label="Review deadline" required>
-                  <input
-                    type="date"
-                    name="reviewDeadline"
-                    value={formData.reviewDeadline}
-                    onChange={handleChange}
-                    className={inputClass}
-                  />
-                </Field>
-
-                <Field label="Editor-in-Chief" required>
-                  <input
-                    name="chief"
-                    value={formData.chief}
-                    onChange={handleChange}
-                    className={inputClass}
-                  />
-                </Field>
-              </div>
-
-              <div className="border-t border-slate-100" />
-
-              {/* Editorial Details Fields */}
-              <div className="space-y-5">
-                <Field label="Assigned editorial team">
-                  <input
-                    name="team"
-                    value={formData.team}
-                    onChange={handleChange}
-                    placeholder="Enter editorial team members"
-                    className={inputClass}
-                  />
-                </Field>
-
-                <Field label="Cover message">
-                  <textarea
-                    name="cover"
-                    value={formData.cover}
-                    onChange={handleChange}
-                    rows={3}
-                    placeholder="Enter the cover message..."
-                    className={`${inputClass} resize-y`}
-                  />
-                </Field>
-
-                <Field label="Editorial theme description">
-                  <textarea
-                    name="editorialTheme"
-                    value={formData.editorialTheme}
-                    onChange={handleChange}
-                    rows={3}
-                    placeholder="Describe the editorial theme..."
-                    className={`${inputClass} resize-y`}
-                  />
-                </Field>
-
-                <Field label="Issue description">
-                  <textarea
-                    name="description"
-                    value={formData.description}
-                    onChange={handleChange}
-                    rows={3}
-                    placeholder="Enter a brief description..."
-                    className={`${inputClass} resize-y`}
-                  />
-                </Field>
-              </div>
-
-              {/* Form Buttons */}
-              <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-6 sm:flex-row">
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className="rounded-full bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800">
+                Status: {selected.status}
+              </span>
+              {!["Published", "Archived"].includes(selected.status) && (
                 <button
                   type="button"
-                  onClick={closeForm}
-                  className="rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                  disabled={!canManage}
+                  onClick={() => openEdit(selected)}
+                  className="rounded-xl bg-[#087f83] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
                 >
+                  Edit Bulletin
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!canManage}
+                onClick={() => handleDuplicate(selected.id)}
+                className="rounded-xl border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-45"
+              >
+                Duplicate Issue
+              </button>
+              {["Draft", "Submissions Closed"].includes(selected.status) && (
+                <button
+                  type="button"
+                  disabled={!canManage}
+                  onClick={() => handleStatusChange(selected.id, "Open for Submissions")}
+                  className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                >
+                  Open Submissions
+                </button>
+              )}
+              {selected.status === "Open for Submissions" && (
+                <button
+                  type="button"
+                  disabled={!canManage}
+                  onClick={() => handleStatusChange(selected.id, "Submissions Closed")}
+                  className="rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                >
+                  Close Submissions
+                </button>
+              )}
+              {selected.status === "Submissions Closed" && (
+                <button
+                  type="button"
+                  disabled={!canManage}
+                  onClick={() => handleStatusChange(selected.id, "Content Under Review")}
+                  className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                >
+                  Start Content Review
+                </button>
+              )}
+              {selected.status === "Content Under Review" && (
+                <button
+                  type="button"
+                  disabled={!canManage}
+                  onClick={() => handleStatusChange(selected.id, "Under Assembly")}
+                  className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-45"
+                >
+                  Move to Assembly
+                </button>
+              )}
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[
+                ["Planned Publication", selected.planned_date ? String(selected.planned_date).slice(0, 10) : "—"],
+                ["Submissions Due", selected.submission_deadline ? String(selected.submission_deadline).slice(0, 10) : "—"],
+                ["Review Due", selected.review_deadline ? String(selected.review_deadline).slice(0, 10) : "—"],
+                ["Editor-in-Chief", selected.chief_name || "Udaykumar K Rakibe"],
+                ["Editorial Team", selected.editorial_team || "Unassigned"],
+                ["Layout Stage", selected.layout_stage || "Under Assembly"],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-[11px] text-slate-400">{k}</p>
+                  <p className="mt-0.5 text-xs font-bold text-[#10283f]">{v}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5">
+              <h3 className="text-sm font-bold text-[#10283f]">Issue History</h3>
+              <ul className="mt-2 space-y-2 border-l-2 border-teal-200 pl-4">
+                {(selected.history || []).slice().reverse().map((h, i) => (
+                  <li key={i} className="text-xs">
+                    <span className="font-bold text-[#10283f]">{h.message}</span>
+                    <span className="ml-2 text-slate-400">
+                      {h.by} · {h.at ? new Date(h.at).toLocaleDateString() : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create / Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <h3 className="text-xl font-bold text-[#10283f]">
+                {editingId ? "Edit Bulletin" : "Create Bulletin"}
+              </h3>
+              <button onClick={() => setShowModal(false)} className="text-2xl text-slate-400">×</button>
+            </div>
+
+            <form onSubmit={handleSave} className="mt-5 space-y-4">
+              {error && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+                  {error}
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Bulletin Reference</label>
+                  <input
+                    value={form.ref_code}
+                    onChange={(e) => setForm({ ...form, ref_code: e.target.value })}
+                    placeholder="Auto-generated if blank"
+                    disabled={!!editingId}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Issue Number</label>
+                  <input
+                    type="number"
+                    value={form.issue_number}
+                    onChange={(e) => setForm({ ...form, issue_number: e.target.value })}
+                    placeholder="Auto-incremented if blank"
+                    disabled={!!editingId}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Bulletin Title *</label>
+                  <input
+                    value={form.bulletin_title}
+                    onChange={(e) => setForm({ ...form, bulletin_title: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Issue Theme *</label>
+                  <input
+                    value={form.theme}
+                    onChange={(e) => setForm({ ...form, theme: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Month</label>
+                  <select
+                    value={form.pub_month}
+                    onChange={(e) => setForm({ ...form, pub_month: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  >
+                    {months.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Year *</label>
+                  <input
+                    type="number"
+                    value={form.pub_year}
+                    onChange={(e) => setForm({ ...form, pub_year: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline *</label>
+                  <input
+                    type="date"
+                    value={form.submission_deadline}
+                    onChange={(e) => setForm({ ...form, submission_deadline: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Review Deadline *</label>
+                  <input
+                    type="date"
+                    value={form.review_deadline}
+                    onChange={(e) => setForm({ ...form, review_deadline: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Planned Publication *</label>
+                  <input
+                    type="date"
+                    value={form.planned_date}
+                    onChange={(e) => setForm({ ...form, planned_date: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Editor-in-Chief *</label>
+                  <input
+                    value={form.chief_name}
+                    onChange={(e) => setForm({ ...form, chief_name: e.target.value })}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Cover Message</label>
+                  <input
+                    value={form.cover_message}
+                    onChange={(e) => setForm({ ...form, cover_message: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Issue Description</label>
+                  <textarea
+                    rows={3}
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+                <button type="button" onClick={() => setShowModal(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm">
                   Cancel
                 </button>
-
-                <button
-                  type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#087f83] to-[#066b70] px-7 py-3 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(8,127,131,0.20)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
-                >
-                  Create bulletin
+                <button type="submit" className="rounded-xl bg-[#087f83] px-5 py-2 text-sm font-semibold text-white">
+                  {editingId ? "Save Changes" : "Create Bulletin"}
                 </button>
               </div>
             </form>
@@ -654,5 +521,3 @@ function BulletinManagement({ role }) {
     </div>
   );
 }
-
-export default BulletinManagement;

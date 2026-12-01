@@ -1,58 +1,41 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   createUser,
+  updateUser,
   updateUserStatus,
   resetUserPassword,
   getAllRoles,
 } from "../../services/api";
 
 function UserManagement({ users, setUsers, activePage }) {
-const [roles, setRoles] = useState([]);
-const [rolesLoading, setRolesLoading] = useState(true);
-const [rolesError, setRolesError] = useState("");
+  const [roles, setRoles] = useState([]);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("All");
+  const [showForm, setShowForm] = useState(false);
+  const [editUserObj, setEditUserObj] = useState(null);
+  const [resetUser, setResetUser] = useState(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetMessage, setResetMessage] = useState("");
+  const [resetSuccess, setResetSuccess] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
 
-useEffect(() => {
-  const fetchRoles = async () => {
-    try {
-      setRolesLoading(true);
-      setRolesError("");
-
-      const response = await getAllRoles();
-
-      console.log("Roles API Response:", response);
-
-      setRoles(response.roles || []);
-    } catch (error) {
-      console.error("Roles Fetch Error:", error);
-      setRolesError(error.message || "Unable to load roles");
-    } finally {
-      setRolesLoading(false);
-    }
-  };
-
-  fetchRoles();
-}, []);
-
-const [search, setSearch] = useState("");
-const [showForm, setShowForm] = useState(false);
-const [resetUser, setResetUser] = useState(null);
-const [newPassword, setNewPassword] = useState("");
-const [confirmPassword, setConfirmPassword] = useState("");
-const [showNewPassword, setShowNewPassword] = useState(false);
-const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-const [resetLoading, setResetLoading] = useState(false);
-const [resetMessage, setResetMessage] = useState("");
-const [resetSuccess, setResetSuccess] = useState(false);
-
- const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState({
     username: "",
     fullName: "",
     email: "",
-    department: "",
+    department: "Editorial",
     role: "",
+    status: "Active",
     password: "",
   });
+
+  useEffect(() => {
+    getAllRoles()
+      .then((res) => setRoles(res.roles || []))
+      .catch(() => {});
+  }, []);
 
   const departments = [
     "Administration",
@@ -63,453 +46,346 @@ const [resetSuccess, setResetSuccess] = useState(false);
     "Learning & Development",
   ];
 
-const filteredUsers = useMemo(() => {
-  return users.filter((user) => {
-    const matchesStatus =
-      activePage === "active-users"
-        ? user.status === "Active"
-        : activePage === "inactive-users"
-        ? user.status === "Inactive"
-        : true;
+  const filteredUsers = useMemo(() => {
+    return users.filter((user) => {
+      const matchesStatus =
+        activePage === "active-users"
+          ? user.status === "Active"
+          : activePage === "inactive-users"
+          ? user.status === "Inactive"
+          : true;
 
-    const matchesSearch =
-      `${user.username} ${user.fullName} ${user.email} ${user.department} ${user.role}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
+      const matchesRole = roleFilter === "All" || user.role === roleFilter;
 
-    return matchesStatus && matchesSearch;
-  });
-}, [users, search, activePage]);
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
+      const matchesSearch =
+        `${user.username} ${user.fullName} ${user.email} ${user.department} ${user.role}`
+          .toLowerCase()
+          .includes(search.toLowerCase());
+
+      return matchesStatus && matchesRole && matchesSearch;
     });
-  };
+  }, [users, search, roleFilter, activePage]);
 
   const handleCreateUser = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
+    try {
+      const data = await createUser(formData);
+      const newUser = {
+        id: data.userId,
+        username: formData.username,
+        fullName: formData.fullName,
+        email: formData.email,
+        department: formData.department,
+        role: formData.role,
+        status: formData.status,
+      };
+      setUsers((prev) => [newUser, ...prev]);
+      setFormData({
+        username: "",
+        fullName: "",
+        email: "",
+        department: "Editorial",
+        role: "",
+        status: "Active",
+        password: "",
+      });
+      setShowForm(false);
+      setToastMsg("User created and saved to MySQL!");
+    } catch (error) {
+      alert(error.message || "Failed to create user");
+    }
+  };
 
-  try {
-    const data = await createUser(formData);
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editUserObj) return;
+    try {
+      await updateUser(editUserObj.id, {
+        fullName: editUserObj.fullName,
+        email: editUserObj.email,
+        department: editUserObj.department,
+        role: editUserObj.role,
+        status: editUserObj.status,
+      });
+      setUsers((prev) =>
+        prev.map((u) => (u.id === editUserObj.id ? { ...u, ...editUserObj } : u))
+      );
+      setEditUserObj(null);
+      setToastMsg("User details & role updated in MySQL!");
+    } catch (error) {
+      alert(error.message || "Failed to update user");
+    }
+  };
 
-    const newUser = {
-      id: data.userId,
-      username: formData.username,
-      fullName: formData.fullName,
-      email: formData.email,
-      department: formData.department,
-      role: formData.role,
-      status: "Active",
-    };
+  const toggleStatus = async (userId) => {
+    const user = users.find((item) => item.id === userId);
+    if (!user) return;
+    const newStatus = user.status === "Active" ? "Inactive" : "Active";
+    try {
+      await updateUserStatus(userId, newStatus);
+      setUsers((prev) =>
+        prev.map((item) => (item.id === userId ? { ...item, status: newStatus } : item))
+      );
+      setToastMsg(`User ${user.username} marked ${newStatus}.`);
+    } catch (error) {
+      alert(error.message || "Failed to update user status");
+    }
+  };
 
-    setUsers((previousUsers) => [newUser, ...previousUsers]);
-
-    setFormData({
-      username: "",
-      fullName: "",
-      email: "",
-      department: "",
-      role: "",
-      password: "",
-    });
-
-    setShowForm(false);
-    alert("User created successfully!");
-  } catch (error) {
-    alert(error.message || "Failed to create user");
-  }
-};
-
-const toggleStatus = async (userId) => {
-  const user = users.find((item) => item.id === userId);
-
-  if (!user) return;
-
-  const newStatus =
-    user.status === "Active" ? "Inactive" : "Active";
-
-  try {
-    await updateUserStatus(userId, newStatus);
-
-    setUsers((previousUsers) =>
-      previousUsers.map((item) =>
-        item.id === userId
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
-  } catch (error) {
-    alert(error.message || "Failed to update user status");
-  }
-};
-
-const handleResetPassword = async (e) => {
-  e.preventDefault();
-
-  setResetMessage("");
-  setResetSuccess(false);
-
-  if (newPassword.length < 8) {
-    setResetMessage("Password must contain at least 8 characters.");
-    return;
-  }
-
-  if (newPassword !== confirmPassword) {
-    setResetMessage("Passwords do not match.");
-    return;
-  }
-
-  try {
-    setResetLoading(true);
-
-    const response = await resetUserPassword(resetUser.id, {
-      newPassword,
-      confirmPassword,
-    });
-
-    setResetSuccess(true);
-    setResetMessage(
-      response.message || "Password reset successfully."
-    );
-
-    setNewPassword("");
-    setConfirmPassword("");
-  } catch (error) {
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setResetMessage("");
     setResetSuccess(false);
-    setResetMessage(error.message || "Failed to reset password.");
-  } finally {
-    setResetLoading(false);
-  }
-};
+    if (newPassword.length < 8) {
+      setResetMessage("Password must contain at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setResetMessage("Passwords do not match.");
+      return;
+    }
+    try {
+      setResetLoading(true);
+      const response = await resetUserPassword(resetUser.id, { newPassword, confirmPassword });
+      setResetSuccess(true);
+      setResetMessage(response.message || "Password reset successfully.");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      setResetSuccess(false);
+      setResetMessage(error.message || "Failed to reset password.");
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
-  const activeCount = users.filter(
-    (user) => user.status === "Active"
-  ).length;
-
-  const inactiveCount = users.length - activeCount;
+  const activeCount = users.filter((u) => u.status === "Active").length;
 
   return (
     <div className="space-y-6">
-      {/* Page Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-         <h2 className="text-2xl font-bold text-slate-800">
-         {activePage === "active-users"
-        ? "Active Users"
-        : activePage === "inactive-users"
-        ? "Inactive Users"
-        : "User Management"}
-        </h2>
+          <h2 className="text-2xl font-bold text-slate-800">
+            {activePage === "active-users"
+              ? "Active Users"
+              : activePage === "inactive-users"
+              ? "Inactive Users"
+              : "User Management"}
+          </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Create and manage Quality Learners user accounts.
+            Create, edit, assign roles, activate/deactivate, and reset user passwords.
           </p>
         </div>
- 
-       {activePage === "login" && (
+
         <button
           onClick={() => setShowForm(true)}
-          className="rounded-lg bg-cyan-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700"
+          className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-cyan-700"
         >
           + New Account
         </button>
-       )}
       </div>
 
-      {/* Statistics */}
+      {toastMsg && (
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
+          <span>{toastMsg}</span>
+          <button onClick={() => setToastMsg("")} className="text-xs font-bold">✕</button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          {
-            title: "Total Users",
-            value: users.length,
-            color: "text-blue-600",
-          },
-          {
-            title: "Active Users",
-            value: activeCount,
-            color: "text-green-600",
-          },
-          {
-            title: "Inactive Users",
-            value: inactiveCount,
-            color: "text-orange-600",
-          },
+          { title: "Total Users", value: users.length, color: "text-blue-600" },
+          { title: "Active Users", value: activeCount, color: "text-green-600" },
+          { title: "Inactive Users", value: users.length - activeCount, color: "text-orange-600" },
         ].map((item) => (
-          <div
-            key={item.title}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
+          <div key={item.title} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <p className="text-sm text-slate-500">{item.title}</p>
-            <h3 className={`mt-2 text-3xl font-bold ${item.color}`}>
-              {item.value}
-            </h3>
+            <h3 className={`mt-2 text-3xl font-bold ${item.color}`}>{item.value}</h3>
           </div>
         ))}
       </div>
 
-      {/* User Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="font-bold text-slate-800">
-           {activePage === "active-users"
-           ? "Active User List"
-            : activePage === "inactive-users"
-            ? "Inactive User List"
-            : "All Users"}
-           </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Manage registered user accounts
-            </p>
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
+          <h3 className="font-bold text-slate-800">Registered Accounts ({filteredUsers.length})</h3>
+          <div className="flex flex-wrap gap-3">
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none"
+            >
+              <option value="All">All Roles</option>
+              {roles.map((r) => (
+                <option key={r.id} value={r.role_name}>{r.role_name}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              placeholder="Search users..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm outline-none sm:w-64"
+            />
           </div>
-
-          <input
-            type="text"
-            placeholder="Search users..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-cyan-500 sm:w-72"
-          />
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-5 py-4">User ID</th>
-                <th className="px-5 py-4">Username</th>
-                <th className="px-5 py-4">Full Name</th>
-                <th className="px-5 py-4">Email</th>
-                <th className="px-5 py-4">Department</th>
-                <th className="px-5 py-4">User Role</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4">Action</th>
+                <th className="px-5 py-3.5">Username</th>
+                <th className="px-5 py-3.5">Full Name</th>
+                <th className="px-5 py-3.5">Email</th>
+                <th className="px-5 py-3.5">Department</th>
+                <th className="px-5 py-3.5">Assigned Role</th>
+                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5">Actions</th>
               </tr>
             </thead>
-
             <tbody className="divide-y divide-slate-100">
-              {filteredUsers.length > 0 ? (
-                filteredUsers.map((user) => (
-                  <tr key={user.id} className="hover:bg-slate-50">
-                    <td className="px-5 py-4 text-slate-500">
-                      {user.id}
-                    </td>
-                    <td className="px-5 py-4 font-medium text-slate-800">
-                      {user.username}
-                    </td>
-                    <td className="px-5 py-4 text-slate-700">
-                      {user.fullName}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600">
-                      {user.email}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600">
-                      {user.department}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600">
+              {filteredUsers.map((user) => (
+                <tr key={user.id} className="hover:bg-slate-50">
+                  <td className="px-5 py-3.5 font-semibold text-slate-800">{user.username}</td>
+                  <td className="px-5 py-3.5 text-slate-700">{user.fullName}</td>
+                  <td className="px-5 py-3.5 text-slate-600">{user.email}</td>
+                  <td className="px-5 py-3.5 text-slate-600">{user.department}</td>
+                  <td className="px-5 py-3.5">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                       {user.role}
-                    </td>
-                    <td className="px-5 py-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          user.status === "Active"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-orange-100 text-orange-700"
-                        }`}
-                      >
-                        {user.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-
-                      <button
-                         onClick={() => {
-                           setResetUser(user);
-                           setNewPassword("");
-                           setConfirmPassword("");
-                           setResetMessage("");
-                           setResetSuccess(false);
-                           setShowNewPassword(false);
-                           setShowConfirmPassword(false);
-                         }}
-                         className="mr-3 font-medium text-indigo-600 hover:underline"
-                       >
-                         Reset Password
-                       </button>
-
-                      <button
-                        onClick={() => toggleStatus(user.id)}
-                        className="font-medium text-cyan-700 hover:underline"
-                      >
-                        {user.status === "Active" ? "Disable" : "Activate"}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="8" className="px-5 py-12 text-center">
-                    <div className="text-3xl">👥</div>
-                    <p className="mt-3 font-semibold text-slate-700">
-                      No users found
-                    </p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Create a new account to get started.
-                    </p>
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        user.status === "Active"
+                          ? "bg-green-100 text-green-700"
+                          : "bg-orange-100 text-orange-700"
+                      }`}
+                    >
+                      {user.status}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3.5 space-x-3 whitespace-nowrap">
+                    <button
+                      onClick={() => setEditUserObj({ ...user })}
+                      className="font-medium text-blue-600 hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => {
+                        setResetUser(user);
+                        setNewPassword("");
+                        setConfirmPassword("");
+                        setResetMessage("");
+                        setResetSuccess(false);
+                      }}
+                      className="font-medium text-indigo-600 hover:underline"
+                    >
+                      Reset Password
+                    </button>
+                    <button
+                      onClick={() => toggleStatus(user.id)}
+                      className="font-medium text-cyan-700 hover:underline"
+                    >
+                      {user.status === "Active" ? "Deactivate" : "Activate"}
+                    </button>
                   </td>
                 </tr>
-              )}
+              ))}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Create Account Modal */}
+      {/* Create User Modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
-          <div className="my-8 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 p-6">
-              <div>
-                <h3 className="text-xl font-bold text-slate-800">
-                  Create New Account
-                </h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  Enter the user's account details.
-                </p>
-              </div>
-
-              <button
-                onClick={() => setShowForm(false)}
-                className="text-2xl text-slate-400 hover:text-slate-700"
-              >
-                ×
-              </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <h3 className="text-xl font-bold text-slate-800">Create New User</h3>
+              <button onClick={() => setShowForm(false)} className="text-2xl text-slate-400">×</button>
             </div>
-
-            <form onSubmit={handleCreateUser} className="space-y-5 p-6">
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <form onSubmit={handleCreateUser} className="mt-5 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Username *
-                  </label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Full Name *</label>
                   <input
-                    name="username"
-                    value={formData.username}
-                    onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-500"
-                    placeholder="Enter username"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Full Name *
-                  </label>
-                  <input
-                    name="fullName"
                     value={formData.fullName}
-                    onChange={handleChange}
+                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-500"
-                    placeholder="Enter full name"
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
-
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Email Address *
-                  </label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Username *</label>
+                  <input
+                    value={formData.username}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    required
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Email *</label>
                   <input
                     type="email"
-                    name="email"
                     value={formData.email}
-                    onChange={handleChange}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-500"
-                    placeholder="Enter email address"
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
-
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Department *
-                  </label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Department *</label>
                   <select
-                    name="department"
                     value={formData.department}
-                    onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-500"
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
-                    <option value="">Select Department</option>
-                    {departments.map((department) => (
-                      <option key={department} value={department}>
-                        {department}
-                      </option>
-                    ))}
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </div>
-
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    User Role *
-                  </label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Assigned Role *</label>
                   <select
-                    name="role"
                     value={formData.role}
-                    onChange={handleChange}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-500"
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
                     <option value="">Select Role</option>
-                    {rolesLoading ? (
-  <option value="">Loading roles...</option>
-) : rolesError ? (
-  <option value="">Unable to load roles</option>
-) : roles.length === 0 ? (
-  <option value="">No roles available</option>
-) : (
-  roles.map((role) => (
-    <option key={role.id} value={role.role_name}>
-      {role.role_name}
-    </option>
-  ))
-)}
+                    {roles.map((r) => <option key={r.id} value={r.role_name}>{r.role_name}</option>)}
                   </select>
                 </div>
-
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Temporary Password *
-                  </label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Account Status *</label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Password * (min 8 chars)</label>
                   <input
                     type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
                     minLength={8}
-                    autoComplete="new-password"
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-500"
-                    placeholder="Minimum 8 characters"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    required
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
               </div>
-
-              <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
-                <button
-                  type="button"
-                  onClick={() => setShowForm(false)}
-                  className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
+              <div className="flex justify-end gap-3 pt-3">
+                <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">
                   Cancel
                 </button>
-
-                <button
-                  type="submit"
-                  className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700"
-                >
+                <button type="submit" className="rounded-lg bg-cyan-600 px-5 py-2 text-sm font-semibold text-white">
                   Create Account
                 </button>
               </div>
@@ -518,123 +394,111 @@ const handleResetPassword = async (e) => {
         </div>
       )}
 
+      {/* Edit User Modal */}
+      {editUserObj && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <h3 className="text-lg font-bold text-slate-800">Edit User · @{editUserObj.username}</h3>
+              <button onClick={() => setEditUserObj(null)} className="text-2xl text-slate-400">×</button>
+            </div>
+            <form onSubmit={handleEditSubmit} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Full Name *</label>
+                <input
+                  value={editUserObj.fullName}
+                  onChange={(e) => setEditUserObj({ ...editUserObj, fullName: e.target.value })}
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Email *</label>
+                <input
+                  type="email"
+                  value={editUserObj.email}
+                  onChange={(e) => setEditUserObj({ ...editUserObj, email: e.target.value })}
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Role *</label>
+                  <select
+                    value={editUserObj.role}
+                    onChange={(e) => setEditUserObj({ ...editUserObj, role: e.target.value })}
+                    required
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+                  >
+                    {roles.map((r) => <option key={r.id} value={r.role_name}>{r.role_name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                  <select
+                    value={editUserObj.status}
+                    onChange={(e) => setEditUserObj({ ...editUserObj, status: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditUserObj(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-lg bg-cyan-600 px-5 py-2 text-sm font-semibold text-white">
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Reset Password Modal */}
-{resetUser && (
-  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4">
-    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl">
-
-      <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
-        <div>
-          <h3 className="text-lg font-semibold text-slate-800">
-            Reset Password
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Set a new password for {resetUser.username}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setResetUser(null)}
-          className="text-xl text-slate-400 hover:text-slate-700"
-        >
-          ×
-        </button>
-      </div>
-
-      <form onSubmit={handleResetPassword} className="space-y-5 p-6">
-
-        <div>
-          <label className="mb-2 block text-xs font-semibold text-slate-700">
-            New Password
-          </label>
-
-          <div className="relative">
-            <input
-              type={showNewPassword ? "text" : "password"}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Enter new password"
-              minLength={8}
-              required
-              className="w-full rounded-lg border border-slate-300 px-3 py-3 pr-16 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-            />
-
-            <button
-              type="button"
-              onClick={() => setShowNewPassword(!showNewPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700"
-            >
-              {showNewPassword ? "HIDE" : "SHOW"}
-            </button>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Minimum 8 characters required.
-          </p>
-        </div>
-
-        <div>
-          <label className="mb-2 block text-xs font-semibold text-slate-700">
-            Confirm Password
-          </label>
-
-          <div className="relative">
-            <input
-              type={showConfirmPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
-              required
-              className="w-full rounded-lg border border-slate-300 px-3 py-3 pr-16 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-            />
-
-            <button
-              type="button"
-              onClick={() =>
-                setShowConfirmPassword(!showConfirmPassword)
-              }
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-teal-700"
-            >
-              {showConfirmPassword ? "HIDE" : "SHOW"}
-            </button>
+      {resetUser && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-semibold text-slate-800">Reset Password · {resetUser.username}</h3>
+            <form onSubmit={handleResetPassword} className="mt-4 space-y-4">
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="New password (min 8 chars)"
+                minLength={8}
+                required
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+              />
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                required
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+              />
+              {resetMessage && (
+                <div className={`rounded-lg px-3 py-2.5 text-xs ${resetSuccess ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
+                  {resetMessage}
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setResetUser(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold">
+                  Close
+                </button>
+                <button type="submit" disabled={resetLoading} className="rounded-lg bg-[#173d59] px-5 py-2 text-xs font-semibold text-white">
+                  {resetLoading ? "Updating..." : "Update Password"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-
-        {resetMessage && (
-          <div
-            className={`rounded-lg px-3 py-3 text-xs ${
-              resetSuccess
-                ? "border border-green-200 bg-green-50 text-green-700"
-                : "border border-red-200 bg-red-50 text-red-600"
-            }`}
-          >
-            {resetMessage}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
-          <button
-            type="button"
-            onClick={() => setResetUser(null)}
-            className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-          >
-            Close
-          </button>
-
-          <button
-            type="submit"
-            disabled={resetLoading}
-            className="rounded-lg bg-[#173d59] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-60"
-          >
-            {resetLoading ? "Updating..." : "Update Password"}
-          </button>
-        </div>
-
-      </form>
-    </div>
-  </div>
-)}
-
+      )}
     </div>
   );
 }

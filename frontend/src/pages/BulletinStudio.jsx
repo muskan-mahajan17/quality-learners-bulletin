@@ -1,28 +1,16 @@
-
-import { useMemo, useState } from "react";
-
-const bulletins = [
-  "BLQ-006 · Quality in Everyday Practice",
-  "kjhafks · nknkj112 · Quality Management",
-  "BLQ-004 · From Capability to Culture",
-  "BLQ-005 · Quality in everyday practice",
-];
-
-const initialSections = [
-  { id: "cover", title: "Cover Page", template: "Executive Cover", linked: [], content: "Quality Learners Bulletin – December 2026\n\nAdvancing Pharmaceutical Excellence Through Shared Learning\n\nNovember 2026", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-  { id: "about", title: "About This Issue", template: "Editorial Introduction", linked: [], content: "The December 2026 issue brings together technical articles, industry insights, regulatory updates and professional learning contributions to promote quality excellence.\n\nEditor-in-Chief: Udaykumar K Rakibe\n\nEditorial team: Editorial Coordinator, Section Editors, Technical Reviewers, Fact Checkers, Design Editor", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-  { id: "toc", title: "Table of Contents", template: "Table of Contents", linked: [], content: "1. About This Issue\n2. Editor's Note\n3. Featured Articles\n4. QL Sunday Learning Journey\n5. Global Regulatory Intelligence\n6. Indian Regulatory Intelligence", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-  { id: "editors-note", title: "Editor's Note", template: "Editorial Introduction", linked: [], content: "—", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-  { id: "featured", title: "Featured Articles", template: "Long-Form Technical Article", linked: [], content: "—", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-  { id: "sunday", title: "QL Sunday Learning Journey", template: "Session Summary", linked: [], content: "—", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-  { id: "global", title: "Global Regulatory Intelligence", template: "Regulatory Intelligence Table", linked: [], content: "—", intro: "", heading: "Standard heading", table: "Banded", newPage: true, toc: "" },
-  { id: "indian", title: "Indian Regulatory Intelligence", template: "Regulatory Intelligence Table", linked: [], content: "—", intro: "", heading: "Standard heading", table: "Banded", newPage: true, toc: "" },
-  { id: "back", title: "Back Cover", template: "Back Cover", linked: [], content: "Quality Learners™\n\nLearn · Un-Learn · Re-Learn™\n\nAdvancing Pharmaceutical Excellence Through Shared Learning\n\nसत्यम् • ज्ञानम् • गुणवत्ता", intro: "", heading: "Standard heading", table: "Standard", newPage: true, toc: "" },
-];
-
-const libraryRecords = [
-  { id: "ART-005", title: "Building a reusable learning template", type: "Article", status: "Accepted" },
-];
+import { useEffect, useMemo, useState } from "react";
+import {
+  confirmDesignReview,
+  getArticles,
+  getBulletins,
+  getContentLibrary,
+  getRegulatory,
+  getSessions,
+  saveBulletinLayout,
+  submitBulletinProof,
+} from "../services/api";
+import ESignModal from "../components/ESignModal";
+import { hasRole } from "../utils/rbac";
 
 const templates = [
   "Editorial Introduction",
@@ -38,658 +26,594 @@ const templates = [
   "Back Cover",
 ];
 
-const headingStyles = [
-  "Ruled heading",
-  "Standard heading",
+const sectionTypes = [
+  "Executive Summary",
+  "Purpose & Scope",
+  "Key Themes & Findings",
+  "Editor's Note",
+  "Featured Articles",
+  "QL Sunday Learning Journey",
+  "Global Regulatory Intelligence",
+  "Indian Regulatory Intelligence",
+  "Member Contributions",
+  "Practical Recommendations",
+  "Upcoming Events",
+  "Awards & Recognition",
+  "References and Appendices",
+  "Editorial Team & Contributors",
 ];
 
-const tableStyles = [
-  "Banded",
-  "Compact",
-  "Standard",
-];
-
-export default function BulletinStudio() {
-  const [bulletin, setBulletin] = useState(bulletins[0]);
-  const [sections, setSections] = useState(initialSections);
-  const [activeId, setActiveId] = useState("cover");
-  const [activeTab, setActiveTab] = useState("Under Assembly");
-  const [search, setSearch] = useState("");
-  const [insertRecord, setInsertRecord] = useState(libraryRecords[0].id);
-  const [message, setMessage] = useState("");
-  const [showChecks, setShowChecks] = useState(false);
+export default function BulletinStudio({ role, onNavigate }) {
+  const canEdit = hasRole(role, "Editorial Coordinator", "Graphics & Design Editor");
+  const [bulletins, setBulletins] = useState([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [sections, setSections] = useState([]);
+  const [activeKey, setActiveKey] = useState("cover");
+  const [libraryItems, setLibraryItems] = useState([]);
+  const [searchLib, setSearchLib] = useState("");
+  const [newSectionType, setNewSectionType] = useState(sectionTypes[0]);
+  const [showAddSec, setShowAddSec] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [esignModal, setEsignModal] = useState(null);
+  const [esignBusy, setEsignBusy] = useState(false);
+  const [toast, setToast] = useState("");
 
-  const activeSection = sections.find((s) => s.id === activeId);
+  const loadData = async (preserveId = selectedId) => {
+    try {
+      const [bRes, aRes, cRes, sRes, gRes, iRes] = await Promise.all([
+        getBulletins(),
+        getArticles(),
+        getContentLibrary(),
+        getSessions(),
+        getRegulatory("global"),
+        getRegulatory("indian"),
+      ]);
+      const activeList = (bRes.bulletins || []).filter((b) => !["Published", "Archived"].includes(b.status));
+      setBulletins(activeList);
 
-  const filteredLibrary = useMemo(() => {
-    return libraryRecords.filter((item) =>
-      `${item.title} ${item.id}`.toLowerCase().includes(search.toLowerCase())
-    );
-  }, [search]);
+      const target = activeList.find((b) => String(b.id) === String(preserveId)) || activeList[0];
+      if (target) {
+        setSelectedId(String(target.id));
+        setSections(target.sections || []);
+        if (!target.sections?.some((s) => s.key === activeKey)) {
+          setActiveKey(target.sections?.[0]?.key || "");
+        }
+      }
 
-  const blockers = sections.filter(
-    (s) =>
-      ["editors-note", "featured"].includes(s.id) &&
-      s.linked.length === 0 &&
-      (!s.content.trim() || s.content.trim() === "—")
+      const pool = [
+        ...(aRes.articles || [])
+          .filter((a) => ["Accepted", "Assigned to Bulletin"].includes(a.status))
+          .map((a) => ({ kind: "articles", id: a.id, ref: a.ref_code, title: a.title, sub: a.author_name })),
+        ...(cRes.records || [])
+          .filter((r) => r.status === "Reviewed")
+          .map((r) => ({ kind: "content", id: r.id, ref: r.ref_code, title: r.title, sub: r.content_type })),
+        ...(sRes.sessions || [])
+          .filter((s) => s.status === "Reviewed")
+          .map((s) => ({ kind: "sessions", id: s.id, ref: s.ref_code, title: s.title, sub: s.speaker_name })),
+        ...(gRes.records || [])
+          .filter((r) => r.status === "Approved")
+          .map((r) => ({ kind: "global", id: r.id, ref: r.ref_code, title: r.title_or_company, sub: "Global FDA" })),
+        ...(iRes.records || [])
+          .filter((r) => r.status === "Approved")
+          .map((r) => ({ kind: "indian", id: r.id, ref: r.ref_code, title: r.title_or_company, sub: "Indian Reg" })),
+      ];
+      setLibraryItems(pool);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const currentBulletin = bulletins.find((b) => String(b.id) === String(selectedId));
+  const activeSection = sections.find((s) => s.key === activeKey) || sections[0];
+
+  const placedKeys = useMemo(() => {
+    const set = new Set();
+    sections.forEach((s) => (s.items || []).forEach((x) => set.add(`${x.kind}:${x.id}`)));
+    return set;
+  }, [sections]);
+
+  const availableLibrary = libraryItems.filter(
+    (x) =>
+      !placedKeys.has(`${x.kind}:${x.id}`) &&
+      `${x.ref} ${x.title} ${x.sub}`.toLowerCase().includes(searchLib.toLowerCase())
   );
 
-  const updateSection = (key, value) => {
-    setSections((prev) =>
-      prev.map((s) =>
-        s.id === activeId ? { ...s, [key]: value } : s
-      )
-    );
-    setMessage("");
+  const persistSections = async (nextSections, msg = "Layout saved") => {
+    if (!currentBulletin) return;
+    setSections(nextSections);
+    try {
+      const res = await saveBulletinLayout(currentBulletin.id, nextSections);
+      setToast(msg || res.message);
+      setBulletins((prev) => prev.map((b) => (b.id === res.bulletin.id ? res.bulletin : b)));
+    } catch (err) {
+      alert(err.message);
+    }
   };
 
-  const addSection = () => {
-    const id = `custom-${Date.now()}`;
-    const newSection = {
-      id,
-      title: "New section",
-      template: "Editorial Introduction",
-      linked: [],
-      content: "",
+  const moveSection = (idx, dir) => {
+    const next = [...sections];
+    const target = idx + dir;
+    if (target < 0 || target >= next.length) return;
+    [next[idx], next[target]] = [next[target], next[idx]];
+    persistSections(next, "Section order updated");
+  };
+
+  const insertItem = (item) => {
+    if (!activeSection) return;
+    const next = sections.map((s) =>
+      s.key === activeSection.key
+        ? { ...s, items: [...(s.items || []), { kind: item.kind, id: item.id, ref: item.ref, title: item.title }] }
+        : s
+    );
+    persistSections(next, `Inserted ${item.ref} into ${activeSection.title}`);
+  };
+
+  const removeItem = (idx) => {
+    const next = sections.map((s) =>
+      s.key === activeSection.key
+        ? { ...s, items: (s.items || []).filter((_, i) => i !== idx) }
+        : s
+    );
+    persistSections(next, "Removed placement from section");
+  };
+
+  const updateActiveSection = (field, value) => {
+    setSections((prev) =>
+      prev.map((s) => (s.key === activeSection.key ? { ...s, [field]: value } : s))
+    );
+  };
+
+  const addNewSection = (e) => {
+    e.preventDefault();
+    const key = `${newSectionType.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`;
+    const newSec = {
+      key,
+      type: newSectionType,
+      title: newSectionType,
+      template: templates[0],
+      heading: "lined",
+      table: "banded",
+      breakPage: true,
       intro: "",
-      heading: "Standard heading",
-      table: "Standard",
-      newPage: true,
-      toc: "",
+      text: "",
+      pageRef: "",
+      items: [],
     };
-
-    setSections((prev) => [...prev, newSection]);
-    setActiveId(id);
-    setMessage("New section added. Update its properties.");
+    const next = [...sections];
+    const backIdx = next.findIndex((s) => s.type === "Back Cover");
+    next.splice(backIdx < 0 ? next.length : backIdx, 0, newSec);
+    setActiveKey(key);
+    setShowAddSec(false);
+    persistSections(next, `Added section "${newSectionType}"`);
   };
 
-  const insertLibraryRecord = () => {
-    const record = libraryRecords.find((r) => r.id === insertRecord);
-    if (!record || !activeSection) return;
-
-    setSections((prev) =>
-      prev.map((s) =>
-        s.id === activeId
-          ? {
-              ...s,
-              linked: s.linked.includes(record.id)
-                ? s.linked
-                : [...s.linked, record.id],
-              content:
-                s.content === "—" || !s.content.trim()
-                  ? record.title
-                  : s.content + "\n\n" + record.title,
-            }
-          : s
-      )
-    );
-
-    setMessage(`${record.id} inserted into ${activeSection.title}.`);
-  };
-
-  const removeSection = () => {
-    if (sections.length === 1) return;
-
-    const remaining = sections.filter((s) => s.id !== activeId);
-    setSections(remaining);
-    setActiveId(remaining[0].id);
-    setMessage("Section removed from this assembly.");
-  };
-
-  const saveProperties = () => {
-    if (!activeSection?.title.trim()) {
-      setMessage("Section title is required.");
-      return;
+  const handleESignConfirm = async ({ esign_password, signature_meaning }) => {
+    setEsignBusy(true);
+    try {
+      if (esignModal.type === "design") {
+        const res = await confirmDesignReview(currentBulletin.id, { esign_password, signature_meaning });
+        setToast(res.message);
+      } else {
+        const res = await submitBulletinProof(currentBulletin.id, { esign_password, signature_meaning });
+        setToast(res.message);
+      }
+      setEsignModal(null);
+      await loadData(currentBulletin.id);
+    } finally {
+      setEsignBusy(false);
     }
-
-    setMessage("Section properties saved in this session.");
-  };
-
-  const validateBulletin = () => {
-    setShowChecks(true);
-    setActiveTab("Validate");
-    setMessage(
-      blockers.length
-        ? `${blockers.length} publication blockers found. Review the quality checks.`
-        : "No publication blockers found in the current checks."
-    );
-  };
-
-  const saveDraft = () => {
-    setSubmitted(false);
-    setMessage("Bulletin draft saved in this session.");
-  };
-
-  const submitForReview = () => {
-    if (blockers.length > 0) {
-      setShowChecks(true);
-      setMessage("Resolve publication blockers before submitting for review.");
-      return;
-    }
-
-    setSubmitted(true);
-    setMessage("Bulletin submitted for review in this session.");
-  };
-
-  const printProof = () => {
-    window.print();
-  };
-
-  const proofContent = (section) => {
-    if (section.id === "cover") {
-      return (
-        <div className="bs-cover-content">
-          <div className="bs-proof-brand">Quality Learners™ Bulletin</div>
-          <div className="bs-proof-issue">{bulletin.split(" · ")[0]}</div>
-          <h1>Quality in Everyday Practice</h1>
-          <p>Quality Learners Bulletin – December 2026</p>
-          <div className="bs-cover-line" />
-          <h3>Advancing Pharmaceutical Excellence Through Shared Learning</h3>
-          <p>November 2026</p>
-        </div>
-      );
-    }
-
-    if (section.id === "back") {
-      return (
-        <div className="bs-back-cover">
-          <h2>Quality Learners™</h2>
-          <h1>Learn · Un-Learn · Re-Learn™</h1>
-          <p>Advancing Pharmaceutical Excellence Through Shared Learning</p>
-          <p>सत्यम् • ज्ञानम् • गुणवत्ता</p>
-        </div>
-      );
-    }
-
-    return (
-      <>
-        {section.id === "about" && (
-          <>
-            <p>
-              The December 2026 issue brings together technical articles,
-              industry insights, regulatory updates and professional learning
-              contributions to promote quality excellence.
-            </p>
-            <p><strong>Editor-in-Chief</strong> Udaykumar K Rakibe</p>
-            <p>
-              <strong>Editorial team</strong> Editorial Coordinator, Section
-              Editors, Technical Reviewers, Fact Checkers, Design Editor
-            </p>
-          </>
-        )}
-
-        {section.id === "toc" && (
-          <ol>
-            {sections
-              .filter((s) => !["cover", "back", "toc"].includes(s.id))
-              .map((s) => <li key={s.id}>{s.title}</li>)}
-          </ol>
-        )}
-
-        <p className="bs-proof-text">{section.content || "—"}</p>
-
-        {section.linked.map((id) => {
-          const record = libraryRecords.find((r) => r.id === id);
-          return record ? (
-            <div className="bs-proof-linked" key={id}>
-              <strong>{record.title}</strong>
-              <small>{record.id}</small>
-            </div>
-          ) : null;
-        })}
-      </>
-    );
   };
 
   return (
-    <div className="bs-page">
-      <style>{`
-        .bs-page {
-          min-height:100vh;background:#f3f6fa;color:#26394d;
-          padding:22px;font-family:inherit;
-        }
-        .bs-wrap {max-width:1600px;margin:auto}
-        .bs-breadcrumb {font-size:12px;color:#77869a;margin-bottom:14px}
-        .bs-header {
-          display:flex;align-items:center;justify-content:space-between;
-          gap:18px;flex-wrap:wrap;padding:23px 27px;
-          border-radius:15px;color:white;
-          background:linear-gradient(115deg,#142b49,#087f86);
-          box-shadow:0 8px 22px rgba(20,43,73,.15);
-          margin-bottom:18px;
-        }
-        .bs-eyebrow {
-          color:#a9e6e3;font-size:10px;font-weight:800;
-          letter-spacing:1.6px;text-transform:uppercase;margin-bottom:7px;
-        }
-        .bs-header h1 {font-size:26px;font-weight:800;margin:0}
-        .bs-header p {font-size:13px;color:#d5e8ed;margin:7px 0 0}
-        .bs-actions {display:flex;gap:8px;flex-wrap:wrap}
-        .bs-btn {
-          border:1px solid transparent;border-radius:8px;
-          padding:10px 14px;font-size:12px;font-weight:750;
-          cursor:pointer;transition:.2s;
-        }
-        .bs-btn-primary {background:#087f86;color:white}
-        .bs-btn-primary:hover {background:#066a70}
-        .bs-btn-light {background:white;color:#126c70}
-        .bs-btn-outline {background:white;border-color:#d4e2e6;color:#246b70}
-        .bs-btn-muted {background:#edf2f6;color:#526276}
-        .bs-btn-danger {background:#fff0f0;color:#b42318}
-        .bs-toolbar {
-          display:flex;align-items:center;justify-content:space-between;
-          flex-wrap:wrap;gap:13px;background:white;border:1px solid #e1e7ef;
-          border-radius:12px;padding:15px 17px;margin-bottom:17px;
-        }
-        .bs-toolbar select,.bs-input,.bs-field input,.bs-field select,
-        .bs-field textarea {
-          border:1px solid #dce3eb;border-radius:8px;padding:10px 12px;
-          font:inherit;font-size:12px;color:#26384d;background:white;
-          width:100%;box-sizing:border-box;outline:none;
-        }
-        .bs-toolbar select {width:auto;min-width:250px}
-        .bs-toolbar select:focus,.bs-input:focus,.bs-field input:focus,
-        .bs-field select:focus,.bs-field textarea:focus {
-          border-color:#087f86;box-shadow:0 0 0 3px #087f8615;
-        }
-        .bs-tabs {display:flex;gap:6px;flex-wrap:wrap}
-        .bs-tab {
-          border:0;background:#f0f4f7;color:#617186;
-          padding:9px 13px;border-radius:8px;font-size:11px;
-          font-weight:750;cursor:pointer;
-        }
-        .bs-tab.active {background:#e3f4f1;color:#087f86}
-        .bs-blocker {
-          display:flex;justify-content:space-between;align-items:center;
-          flex-wrap:wrap;gap:10px;background:#fff8e9;
-          border:1px solid #f1dcae;border-radius:10px;
-          padding:12px 15px;margin-bottom:17px;color:#8b5b0c;font-size:12px;
-        }
-        .bs-layout {
-          display:grid;grid-template-columns:220px minmax(260px,1fr) minmax(380px,1.35fr);
-          gap:15px;align-items:start;
-        }
-        .bs-panel {
-          background:white;border:1px solid #e1e7ef;
-          border-radius:12px;padding:15px;min-width:0;
-          box-shadow:0 3px 12px #142b4908;
-        }
-        .bs-panel-title {
-          font-size:14px;font-weight:800;margin:0;color:#26394d;
-        }
-        .bs-panel-subtitle {font-size:11px;color:#8995a5;margin:5px 0 14px}
-        .bs-section-list {display:flex;flex-direction:column;gap:6px}
-        .bs-section {
-          width:100%;text-align:left;border:1px solid transparent;
-          background:#f8fafc;border-radius:8px;padding:10px;
-          cursor:pointer;color:#526276;
-        }
-        .bs-section.active {background:#eaf7f4;border-color:#a8d9d0;color:#087f86}
-        .bs-section-name {display:block;font-size:11px;font-weight:750}
-        .bs-section-meta {display:flex;justify-content:space-between;gap:5px;margin-top:6px;font-size:10px;color:#8a97a6}
-        .bs-selected {font-size:9px;font-weight:800;color:#087f86}
-        .bs-library-item {
-          border:1px solid #e5ebf0;border-radius:9px;padding:12px;
-          margin-top:10px;background:#fff;
-        }
-        .bs-library-item strong {font-size:12px;line-height:1.5;display:block}
-        .bs-library-item small {font-size:10px;color:#8290a0}
-        .bs-insert {margin-top:10px;width:100%}
-        .bs-proof-panel {background:#e9eef3;padding:14px}
-        .bs-proof-head {
-          display:flex;justify-content:space-between;align-items:center;
-          gap:10px;flex-wrap:wrap;margin-bottom:13px;
-        }
-        .bs-proof-scroll {max-height:1050px;overflow:auto;padding:3px}
-        .bs-a4 {
-          width:100%;max-width:570px;min-height:805px;
-          margin:0 auto 17px;background:white;
-          box-shadow:0 3px 14px #182b401c;
-          padding:48px 46px;box-sizing:border-box;
-          position:relative;color:#28384b;
-        }
-        .bs-a4-brand {
-          display:flex;justify-content:space-between;gap:8px;
-          border-bottom:1px solid #dce5eb;padding-bottom:9px;
-          font-size:9px;font-weight:800;color:#087f86;
-          letter-spacing:.4px;
-        }
-        .bs-a4 h2 {font-size:20px;margin:26px 0 16px;color:#173b50}
-        .bs-a4 p,.bs-a4 li {
-          font-size:11px;line-height:1.85;color:#526276;
-          white-space:pre-wrap;
-        }
-        .bs-proof-content {margin-top:28px}
-        .bs-proof-text {white-space:pre-wrap}
-        .bs-proof-linked {
-          padding:10px;margin-top:12px;border:1px solid #dce7eb;
-          border-radius:6px;font-size:11px;
-        }
-        .bs-proof-linked small {display:block;color:#8290a0;margin-top:4px}
-        .bs-cover-content {
-          min-height:660px;display:flex;flex-direction:column;
-          align-items:center;justify-content:center;text-align:center;
-        }
-        .bs-proof-brand {font-size:14px;font-weight:800;color:#087f86}
-        .bs-proof-issue {font-size:11px;color:#718196;margin-top:16px}
-        .bs-cover-content h1 {
-          font-size:33px;line-height:1.2;color:#173b50;margin:55px 0 15px;
-        }
-        .bs-cover-content h3 {font-size:14px;color:#087f86;margin-top:40px}
-        .bs-cover-line {width:75px;height:3px;background:#087f86;margin:30px auto}
-        .bs-back-cover {
-          min-height:650px;display:flex;flex-direction:column;
-          align-items:center;justify-content:center;text-align:center;
-        }
-        .bs-back-cover h2 {font-size:24px;color:#087f86}
-        .bs-back-cover h1 {font-size:27px;color:#173b50}
-        .bs-back-cover p {margin-top:20px}
-        .bs-page-number {
-          position:absolute;bottom:22px;left:0;right:0;
-          text-align:center;font-size:9px;color:#99a4b1;
-        }
-        .bs-editor {margin-top:17px;border-top:1px solid #edf0f4;padding-top:15px}
-        .bs-editor h3 {font-size:12px;margin:0 0 12px}
-        .bs-field {margin-bottom:13px}
-        .bs-field label {
-          display:block;font-size:11px;font-weight:750;
-          color:#526276;margin-bottom:6px;
-        }
-        .bs-field label span {color:#c33}
-        .bs-field textarea {resize:vertical;min-height:76px}
-        .bs-check {
-          display:flex;align-items:center;gap:9px;
-          font-size:11px;color:#536579;margin:13px 0;
-        }
-        .bs-message {
-          margin-top:13px;background:#eaf7f3;color:#176d64;
-          border:1px solid #cce9e1;border-radius:8px;
-          padding:10px 12px;font-size:11px;
-        }
-        .bs-checks {margin-top:14px;border-top:1px solid #e9edf2;padding-top:13px}
-        .bs-check-row {
-          display:flex;justify-content:space-between;gap:10px;
-          padding:10px 0;border-bottom:1px solid #edf0f4;
-          font-size:11px;
-        }
-        .bs-check-row span:last-child {font-weight:750;color:#b7791f}
-        @media(max-width:1150px) {
-          .bs-layout {grid-template-columns:200px 1fr}
-          .bs-proof-panel {grid-column:1/-1}
-        }
-        @media(max-width:650px) {
-          .bs-page {padding:12px}
-          .bs-layout {grid-template-columns:1fr}
-          .bs-proof-panel {grid-column:auto}
-          .bs-a4 {padding:30px 24px;min-height:700px}
-          .bs-toolbar select {width:100%}
-          .bs-cover-content h1 {font-size:25px}
-        }
-        @media print {
-          body {background:white!important}
-          .bs-page {padding:0;background:white}
-          .bs-breadcrumb,.bs-header,.bs-toolbar,.bs-blocker,
-          .bs-layout > :not(.bs-proof-panel),.bs-proof-head {display:none!important}
-          .bs-layout {display:block}
-          .bs-proof-panel {border:0;padding:0;box-shadow:none;background:white}
-          .bs-proof-scroll {overflow:visible;max-height:none}
-          .bs-a4 {
-            width:210mm;min-height:297mm;max-width:none;
-            margin:0;padding:20mm;box-shadow:none;
-            page-break-after:always;break-after:page;
-          }
-        }
-      `}</style>
-
-      <div className="bs-wrap">
-        <div className="bs-breadcrumb">Workspace / Bulletin Studio</div>
-
-        <header className="bs-header">
-          <div>
-            <div className="bs-eyebrow">Publishing Workspace</div>
-            <h1>Bulletin Studio</h1>
-            <p>Assemble an issue and inspect its A4 proof.</p>
-          </div>
-          <div className="bs-actions">
-            <button className="bs-btn bs-btn-light" onClick={() => setActiveTab("Under Assembly")}>Under Assembly</button>
-            <button className="bs-btn bs-btn-light" onClick={() => setShowPreview(true)}>Preview</button>
-            <button className="bs-btn bs-btn-light" onClick={validateBulletin}>Validate</button>
-            <button className="bs-btn bs-btn-light" onClick={printProof}>Print / Save as PDF</button>
-          </div>
-        </header>
-
-        <div className="bs-toolbar">
-          <div>
-            <div className="bs-eyebrow" style={{ color: "#087f86" }}>Bulletin</div>
-            <select value={bulletin} onChange={(e) => setBulletin(e.target.value)}>
-              {bulletins.map((b) => <option key={b}>{b}</option>)}
-            </select>
-          </div>
-          <div className="bs-actions">
-            <button className="bs-btn bs-btn-muted" onClick={saveDraft}>Save draft</button>
-            <button className="bs-btn bs-btn-primary" onClick={submitForReview}>Submit for review</button>
-          </div>
+    <div className="space-y-5 pb-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
+            Graphics & Design Assembly
+          </p>
+          <h1 className="text-3xl font-bold text-[#10283f]">Bulletin Studio</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Arrange sections, insert accepted articles & verified records, inspect live A4 proof, and submit for approval.
+          </p>
         </div>
 
-        <div className="bs-blocker">
-          <strong>{blockers.length} publication blockers.</strong>
-          <button className="bs-btn bs-btn-outline" onClick={() => setShowChecks(!showChecks)}>
-            Open quality checks
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            disabled={!currentBulletin}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+          >
+            Preview Proof
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+          >
+            Print / Save PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate?.("Proofreading & Quality Check")}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+          >
+            Quality Checks
           </button>
         </div>
+      </div>
 
-        {showChecks && (
-          <div className="bs-panel" style={{ marginBottom: 16 }}>
-            <h3 className="bs-panel-title">Publication quality checks</h3>
-            <div className="bs-checks">
-              <div className="bs-check-row">
-                <span>Editor's Note content</span>
-                <span>{sections.find(s => s.id === "editors-note")?.content.trim() && sections.find(s => s.id === "editors-note")?.content !== "—" ? "Ready" : "Blocker"}</span>
-              </div>
-              <div className="bs-check-row">
-                <span>Featured Articles content</span>
-                <span>{sections.find(s => s.id === "featured")?.content.trim() && sections.find(s => s.id === "featured")?.content !== "—" ? "Ready" : "Blocker"}</span>
-              </div>
-              <div className="bs-check-row">
-                <span>Section titles</span>
-                <span>{sections.every(s => s.title.trim()) ? "Ready" : "Blocker"}</span>
-              </div>
-              <div className="bs-check-row">
-                <span>Bulletin selection</span>
-                <span>{bulletin ? "Ready" : "Blocker"}</span>
+      {toast && (
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
+          <span>{toast}</span>
+          <button onClick={() => setToast("")} className="text-xs font-bold">✕</button>
+        </div>
+      )}
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={selectedId}
+            onChange={(e) => {
+              setSelectedId(e.target.value);
+              const b = bulletins.find((x) => String(x.id) === e.target.value);
+              if (b) {
+                setSections(b.sections || []);
+                setActiveKey(b.sections?.[0]?.key || "");
+              }
+            }}
+            className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold"
+          >
+            {bulletins.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.ref_code || `BLQ-${b.id}`} · {b.theme}
+              </option>
+            ))}
+          </select>
+
+          {currentBulletin && (
+            <>
+              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+                {currentBulletin.layout_stage || "Under Assembly"}
+              </span>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${currentBulletin.design_confirmed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+                {currentBulletin.design_confirmed ? "Design Confirmed ✓" : "Design Pending"}
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={!canEdit || !currentBulletin}
+            onClick={() => persistSections(sections, "Studio layout saved to MySQL")}
+            className="rounded-xl border border-[#087f83] px-4 py-2 text-xs font-bold text-[#087f83] disabled:opacity-45"
+          >
+            Save Draft
+          </button>
+          <button
+            type="button"
+            disabled={!canEdit || !currentBulletin || currentBulletin.design_confirmed}
+            onClick={() =>
+              setEsignModal({
+                type: "design",
+                title: "Confirm Design Review (E-Sign)",
+                meaning: `Confirmed layout, typography and A4 proof for ${currentBulletin?.ref_code}`,
+              })
+            }
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
+          >
+            ✍ Confirm Design Review
+          </button>
+          <button
+            type="button"
+            disabled={!canEdit || !currentBulletin}
+            onClick={() =>
+              setEsignModal({
+                type: "submit",
+                title: "Submit Proof for Final Review (E-Sign)",
+                meaning: `Submitted assembled bulletin proof for ${currentBulletin?.ref_code}`,
+              })
+            }
+            className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
+          >
+            ✍ Submit Proof for Review
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Column Studio */}
+      {!currentBulletin ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-400">
+          No active bulletins available for assembly.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[270px_minmax(0,1fr)_290px]">
+          {/* Left: Sections & Library */}
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#10283f]">Sections</h2>
+              <button
+                type="button"
+                disabled={!canEdit}
+                onClick={() => setShowAddSec(true)}
+                className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold disabled:opacity-45"
+              >
+                + Add
+              </button>
+            </div>
+            <div className="max-h-72 space-y-1.5 overflow-y-auto">
+              {sections.map((s, idx) => (
+                <div
+                  key={s.key}
+                  className={`flex items-center justify-between rounded-xl border p-2.5 text-xs ${
+                    activeSection?.key === s.key ? "border-[#087f83] bg-teal-50/70" : "border-slate-100"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveKey(s.key)}
+                    className="flex-1 text-left font-bold text-[#10283f]"
+                  >
+                    {s.title}
+                    <span className="block text-[10px] font-normal text-slate-400">
+                      {(s.items || []).length} linked
+                    </span>
+                  </button>
+                  {canEdit && (
+                    <div className="flex gap-1">
+                      <button type="button" onClick={() => moveSection(idx, -1)} className="px-1 text-slate-500">↑</button>
+                      <button type="button" onClick={() => moveSection(idx, 1)} className="px-1 text-slate-500">↓</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="border-t border-slate-100 pt-3">
+              <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">Insert Approved Content</h3>
+              <input
+                type="search"
+                placeholder="Search library..."
+                value={searchLib}
+                onChange={(e) => setSearchLib(e.target.value)}
+                className="mb-2 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+              <div className="max-h-56 space-y-1.5 overflow-y-auto">
+                {availableLibrary.length === 0 ? (
+                  <p className="py-4 text-center text-[11px] text-slate-400">No unplaced approved items.</p>
+                ) : (
+                  availableLibrary.map((item) => (
+                    <div key={`${item.kind}:${item.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[#10283f]">{item.title}</p>
+                        <p className="font-mono text-[10px] text-slate-400">{item.ref}</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canEdit}
+                        onClick={() => insertItem(item)}
+                        className="rounded-lg bg-[#087f83] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-45"
+                      >
+                        Insert
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
-        )}
 
-        <div className="bs-layout">
-          <aside className="bs-panel">
-            <div className="bs-proof-head">
-              <h2 className="bs-panel-title">Sections</h2>
-              <button className="bs-btn bs-btn-outline" onClick={addSection}>+ Add</button>
+          {/* Center: Live A4 Proof */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-200/70 p-4 shadow-inner">
+            <div className="mb-2 flex items-center justify-between text-xs text-slate-600">
+              <strong>Live A4 Proof</strong>
+              <span>{sections.length} pages/sections</span>
             </div>
-
-            <div className="bs-section-list">
-              {sections.map((section) => (
-                <button
-                  key={section.id}
-                  className={`bs-section ${activeId === section.id ? "active" : ""}`}
-                  onClick={() => setActiveId(section.id)}
+            <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+              {sections.map((s) => (
+                <div
+                  key={s.key}
+                  onClick={() => setActiveKey(s.key)}
+                  className={`a4-paper cursor-pointer rounded-lg p-8 shadow-md transition ${
+                    s.type === "Cover Page" || s.type === "Back Cover"
+                      ? "bg-[#10283f] text-white"
+                      : "bg-white text-[#202b3a]"
+                  } ${activeSection?.key === s.key ? "ring-2 ring-[#087f83]" : ""}`}
                 >
-                  <span className="bs-section-name">{section.title}</span>
-                  <span className="bs-section-meta">
-                    <span>{section.linked.length} linked</span>
-                    {activeId === section.id && <span className="bs-selected">Selected</span>}
-                  </span>
-                </button>
+                  <div className="mb-4 flex justify-between border-b border-current/20 pb-2 text-[10px] font-bold uppercase tracking-widest opacity-70">
+                    <span>Quality Learners™ Bulletin</span>
+                    <span>{currentBulletin.ref_code}</span>
+                  </div>
+
+                  {s.type === "Cover Page" ? (
+                    <div className="py-10">
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#aee5d5]">
+                        Issue {currentBulletin.issue_number || currentBulletin.id}
+                      </p>
+                      <h2 className="mt-3 font-serif text-3xl font-bold">{currentBulletin.theme}</h2>
+                      <p className="mt-2 text-sm opacity-90">{currentBulletin.bulletin_title}</p>
+                      <p className="mt-4 text-xs text-[#aee5d5]">{currentBulletin.cover_message}</p>
+                      <p className="mt-2 text-xs opacity-75">
+                        {currentBulletin.pub_month} {currentBulletin.pub_year}
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <h3 className="font-serif text-xl font-bold border-b border-amber-500/60 pb-1.5">
+                        {s.title}
+                      </h3>
+                      {s.intro && <p className="mt-3 italic text-sm opacity-85">{s.intro}</p>}
+                      {s.text && <p className="mt-3 whitespace-pre-wrap text-sm">{s.text}</p>}
+                      {(s.items || []).length > 0 && (
+                        <div className="mt-4 space-y-2">
+                          {s.items.map((item, i) => (
+                            <div key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
+                              <span className="font-mono text-[11px] font-bold text-[#087f83]">{item.ref}</span>
+                              <p className="font-bold">{item.title}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
-          </aside>
+          </div>
 
-          <main className="bs-panel">
-            <h2 className="bs-panel-title">Content library</h2>
-            <p className="bs-panel-subtitle">Insert an approved library record into the selected section.</p>
+          {/* Right: Section Properties */}
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            {activeSection ? (
+              <>
+                <h2 className="text-sm font-bold text-[#10283f]">{activeSection.title} Properties</h2>
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-600">Section Title</label>
+                    <input
+                      disabled={!canEdit}
+                      value={activeSection.title}
+                      onChange={(e) => updateActiveSection("title", e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-600">Page Template</label>
+                    <select
+                      disabled={!canEdit}
+                      value={activeSection.template}
+                      onChange={(e) => updateActiveSection("template", e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    >
+                      {templates.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-600">Section Introduction</label>
+                    <textarea
+                      rows={2}
+                      disabled={!canEdit}
+                      value={activeSection.intro || ""}
+                      onChange={(e) => updateActiveSection("intro", e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-600">Static Content</label>
+                    <textarea
+                      rows={4}
+                      disabled={!canEdit}
+                      value={activeSection.text || ""}
+                      onChange={(e) => updateActiveSection("text", e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    onClick={() => persistSections(sections, "Section properties saved")}
+                    className="w-full rounded-xl bg-[#087f83] py-2 text-xs font-bold text-white disabled:opacity-45"
+                  >
+                    Save Section Properties
+                  </button>
+                </div>
 
-            <input
-              className="bs-input"
-              placeholder="Search content library..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+                <div className="border-t border-slate-100 pt-3">
+                  <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">Placed Content</h3>
+                  {(activeSection.items || []).length === 0 ? (
+                    <p className="text-[11px] text-slate-400">No linked records in this section.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {activeSection.items.map((x, idx) => (
+                        <div key={idx} className="flex items-center justify-between rounded-lg border border-slate-100 p-2 text-xs">
+                          <span className="truncate">{x.title}</span>
+                          {canEdit && (
+                            <button type="button" onClick={() => removeItem(idx)} className="text-rose-600 font-bold ml-2">
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-slate-400">Select a section.</p>
+            )}
+          </div>
+        </div>
+      )}
 
-            {filteredLibrary.map((record) => (
-              <div className="bs-library-item" key={record.id}>
-                <strong>{record.title}</strong>
-                <small>{record.id} · {record.status}</small>
-                <button
-                  className="bs-btn bs-btn-outline bs-insert"
-                  onClick={() => {
-                    setInsertRecord(record.id);
-                    insertLibraryRecord();
-                  }}
-                >
-                  Insert
+      {/* Add Section Modal */}
+      {showAddSec && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-[#10283f]">Add Section</h3>
+            <form onSubmit={addNewSection} className="mt-4 space-y-4">
+              <select
+                value={newSectionType}
+                onChange={(e) => setNewSectionType(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                {sectionTypes.map((st) => <option key={st} value={st}>{st}</option>)}
+              </select>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowAddSec(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white">
+                  Add Section
                 </button>
               </div>
-            ))}
+            </form>
+          </div>
+        </div>
+      )}
 
-            {filteredLibrary.length === 0 && (
-              <p className="bs-panel-subtitle">No library records found.</p>
-            )}
-
-            <div className="bs-editor">
-              <h3>Section properties</h3>
-
-              {activeSection && (
-                <>
-                  <div className="bs-field">
-                    <label>Section title <span>*</span></label>
-                    <input
-                      value={activeSection.title}
-                      onChange={(e) => updateSection("title", e.target.value)}
-                    />
-                  </div>
-
-                  <div className="bs-field">
-                    <label>Page template</label>
-                    <select
-                      value={activeSection.template}
-                      onChange={(e) => updateSection("template", e.target.value)}
-                    >
-                      {templates.map((t) => <option key={t}>{t}</option>)}
-                    </select>
-                  </div>
-
-                  <div className="bs-field">
-                    <label>Heading style</label>
-                    <select
-                      value={activeSection.heading}
-                      onChange={(e) => updateSection("heading", e.target.value)}
-                    >
-                      {headingStyles.map((t) => <option key={t}>{t}</option>)}
-                    </select>
-                  </div>
-
-                  <div className="bs-field">
-                    <label>Table style</label>
-                    <select
-                      value={activeSection.table}
-                      onChange={(e) => updateSection("table", e.target.value)}
-                    >
-                      {tableStyles.map((t) => <option key={t}>{t}</option>)}
-                    </select>
-                  </div>
-
-                  <div className="bs-field">
-                    <label>Section introduction</label>
-                    <textarea
-                      value={activeSection.intro}
-                      onChange={(e) => updateSection("intro", e.target.value)}
-                    />
-                  </div>
-
-                  <div className="bs-field">
-                    <label>Static content</label>
-                    <textarea
-                      value={activeSection.content}
-                      onChange={(e) => updateSection("content", e.target.value)}
-                      rows={5}
-                    />
-                  </div>
-
-                  <div className="bs-field">
-                    <label>Table of contents page reference</label>
-                    <input
-                      value={activeSection.toc}
-                      onChange={(e) => updateSection("toc", e.target.value)}
-                    />
-                  </div>
-
-                  <label className="bs-check">
-                    <input
-                      type="checkbox"
-                      checked={activeSection.newPage}
-                      onChange={(e) => updateSection("newPage", e.target.checked)}
-                    />
-                    Start section on a new page
-                  </label>
-
-                  <button className="bs-btn bs-btn-primary" onClick={saveProperties}>
-                    Save section properties
-                  </button>
-
-                  <button
-                    className="bs-btn bs-btn-danger"
-                    style={{ marginLeft: 7 }}
-                    onClick={removeSection}
-                    disabled={sections.length === 1}
-                  >
-                    Remove section
-                  </button>
-                </>
-              )}
-            </div>
-
-            {message && <div className="bs-message">{message}</div>}
-            {submitted && <div className="bs-message">Review submission is recorded in this session.</div>}
-          </main>
-
-          <section className="bs-panel bs-proof-panel">
-            <div className="bs-proof-head">
-              <div>
-                <h2 className="bs-panel-title">Live A4 proof</h2>
-                <p className="bs-panel-subtitle">Section previews</p>
-              </div>
-              <button className="bs-btn bs-btn-outline" onClick={() => setShowPreview(!showPreview)}>
-                {showPreview ? "Close preview" : "Preview"}
+      {/* Full Proof Preview */}
+      {showPreview && currentBulletin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-slate-100 p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#10283f]">{currentBulletin.ref_code} · Complete A4 Proof</h3>
+              <button onClick={() => setShowPreview(false)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold shadow">
+                Close ✕
               </button>
             </div>
-
-            <div className="bs-proof-scroll">
-              {sections.map((section, index) => (
-                <article className="bs-a4" key={section.id}>
-                  <div className="bs-a4-brand">
-                    <span>Quality Learners™ Bulletin</span>
-                    <span>{bulletin.split(" · ")[0]}</span>
-                  </div>
-
-                  <div className="bs-proof-content">
-                    {section.id !== "cover" && section.id !== "back" && (
-                      <h2>{section.title}</h2>
-                    )}
-                    {section.intro && <p>{section.intro}</p>}
-                    {proofContent(section)}
-                  </div>
-
-                  <div className="bs-page-number">{index + 1}</div>
-                </article>
+            <div className="space-y-4">
+              {sections.map((s) => (
+                <div key={s.key} className="a4-paper rounded-xl bg-white p-8 shadow">
+                  <h4 className="font-serif text-xl font-bold text-[#10283f]">{s.title}</h4>
+                  {s.intro && <p className="mt-2 italic text-sm text-slate-600">{s.intro}</p>}
+                  {s.text && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{s.text}</p>}
+                  {(s.items || []).map((x, idx) => (
+                    <div key={idx} className="mt-3 rounded-lg border border-slate-200 p-3 text-sm">
+                      <span className="font-mono text-xs text-[#087f83]">{x.ref}</span>
+                      <p className="font-bold">{x.title}</p>
+                    </div>
+                  ))}
+                </div>
               ))}
             </div>
-          </section>
+          </div>
         </div>
-      </div>
+      )}
+
+      <ESignModal
+        isOpen={!!esignModal}
+        onClose={() => setEsignModal(null)}
+        onConfirm={handleESignConfirm}
+        loading={esignBusy}
+        actionTitle={esignModal?.title}
+        defaultMeaning={esignModal?.meaning}
+      />
     </div>
   );
 }

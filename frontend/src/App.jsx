@@ -1,39 +1,41 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
 import AdminLayout from "./admin-panel/admin-layouts/AdminLayout";
 import Login from "./pages/Login";
 import ProtectedRoute from "./ProtectedRoute";
+import { ThemeProvider } from "./context/ThemeContext";
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
+    <ThemeProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
 
-        {/* Protected User Workspace */}
-        <Route
-          path="/"
-          element={
-            <ProtectedRoute>
-              <MainLayout />
-            </ProtectedRoute>
-          }
-        />
+          {/* Protected User Workspace (all roles) */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <MainLayout />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* Admin-only Dashboard */}
-        <Route
-          path="/admin-dashboard"
-          element={
-            <ProtectedRoute allowedRole="Admin">
-              <AdminLayout />
-            </ProtectedRoute>
-          }
-        />
+          {/* Separate Admin Panel for System Administrator */}
+          <Route
+            path="/admin-dashboard"
+            element={
+              <ProtectedRoute allowedRole={["System Administrator", "Admin"]}>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </BrowserRouter>
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 

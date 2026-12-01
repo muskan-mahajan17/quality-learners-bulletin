@@ -1,335 +1,329 @@
+import { useEffect, useState } from "react";
+import {
+  addProofComment,
+  finalBulletinDecision,
+  getBulletins,
+  getQualityChecks,
+  resolveProofComment,
+} from "../services/api";
+import ESignModal from "../components/ESignModal";
+import { hasRole } from "../utils/rbac";
 
-import { useState } from "react";
+export default function FinalBulletinApproval({ role, onNavigate }) {
+  const isApprover = hasRole(role, "Final Publication Approver");
+  const canResolve = hasRole(role, "Editorial Coordinator", "Graphics & Design Editor", "Final Publication Approver");
 
-const bulletins = [
-  "BLQ-006 · Quality in Everyday Practice",
-  "kjhafks · nknkj112 · Quality Management",
-  "BLQ-004 · From Capability to Culture",
-  "BLQ-005 · Quality in everyday practice",
-];
+  const [bulletins, setBulletins] = useState([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [quality, setQuality] = useState(null);
+  const [commentText, setCommentText] = useState("");
+  const [commentSection, setCommentSection] = useState("Complete proof");
+  const [esignModal, setEsignModal] = useState(null);
+  const [esignBusy, setEsignBusy] = useState(false);
+  const [toast, setToast] = useState("");
 
-const sections = [
-  "Cover Page",
-  "About This Issue",
-  "Table of Contents",
-  "Editor's Note",
-  "Featured Articles",
-  "QL Sunday Learning Journey",
-  "Global Regulatory Intelligence",
-  "Indian Regulatory Intelligence",
-  "Back Cover",
-];
-
-export default function FinalBulletinApproval() {
-  const [bulletin, setBulletin] = useState(bulletins[0]);
-  const [designReviewed, setDesignReviewed] = useState(false);
-  const [draftReady, setDraftReady] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [modal, setModal] = useState("");
-
-  const blockers = 2;
-  const warnings = 5;
-
-  const confirmDesignReview = () => {
-    setDesignReviewed(true);
-    setModal("Design review confirmed.");
+  const loadData = async (targetId = selectedId) => {
+    try {
+      const bRes = await getBulletins();
+      const active = (bRes.bulletins || []).filter((b) => !["Published", "Archived"].includes(b.status));
+      setBulletins(active);
+      const chosen = active.find((b) => String(b.id) === String(targetId)) || active[0];
+      if (chosen) {
+        setSelectedId(String(chosen.id));
+        const qRes = await getQualityChecks(chosen.id);
+        setQuality(qRes.quality);
+      }
+    } catch {
+      // ignore
+    }
   };
 
-  const markDraftReady = () => {
-    if (blockers > 0) {
-      setModal(
-        "Draft cannot be marked ready. Please resolve the 2 publication blockers first."
-      );
-      return;
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const current = bulletins.find((b) => String(b.id) === String(selectedId));
+
+  const handleStartReview = async () => {
+    try {
+      const res = await finalBulletinDecision(current.id, { action: "start_review" });
+      setToast(res.message);
+      await loadData(current.id);
+    } catch (err) {
+      alert(err.message);
     }
-    setDraftReady(true);
-    setModal("Draft marked ready.");
   };
 
-  const submitForReview = () => {
-    if (!draftReady) {
-      setModal("Please mark the draft ready before submitting it for review.");
-      return;
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    try {
+      await addProofComment(current.id, { section: commentSection, note: commentText });
+      setCommentText("");
+      setToast("Proof comment added.");
+      await loadData(current.id);
+    } catch (err) {
+      alert(err.message);
     }
-    setSubmitted(true);
-    setModal("Bulletin submitted for review.");
+  };
+
+  const handleResolveComment = async (commentId) => {
+    try {
+      await resolveProofComment(current.id, commentId);
+      setToast("Proof comment resolved.");
+      await loadData(current.id);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleESignDecision = async ({ esign_password, signature_meaning, remarks }) => {
+    setEsignBusy(true);
+    try {
+      const res = await finalBulletinDecision(current.id, {
+        action: esignModal.action,
+        remarks,
+        esign_password,
+        signature_meaning,
+      });
+      setToast(`${res.message} (Hash: ${res.esign?.signatureHash?.slice(0, 12)}...)`);
+      setEsignModal(null);
+      if (esignModal.action === "publish") {
+        onNavigate?.("Published Editions");
+      } else {
+        await loadData(current.id);
+      }
+    } finally {
+      setEsignBusy(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] p-4 md:p-7">
-      <div className="mx-auto max-w-[1500px] space-y-6">
+    <div className="space-y-6 pb-8">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
+          Release Authorization & Publishing
+        </p>
+        <h1 className="text-3xl font-bold text-[#10283f]">Final Bulletin Approval</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Inspect submitted proofs, verify quality checks, e-sign approval, and publish the immutable edition.
+        </p>
+      </div>
 
-        {/* Page heading */}
-        <div className="rounded-2xl bg-gradient-to-r from-[#10283f] via-[#16465b] to-[#167b78] p-7 text-white shadow-lg">
-          <p className="text-xs font-semibold uppercase tracking-[3px] text-[#aee5d5]">
-            Workspace / Publishing
-          </p>
+      {toast && (
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
+          <span>{toast}</span>
+          <button onClick={() => setToast("")} className="text-xs font-bold">✕</button>
+        </div>
+      )}
 
-          <h1 className="mt-3 text-3xl font-bold">
-            Final Bulletin Approval
-          </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={selectedId}
+            onChange={(e) => {
+              setSelectedId(e.target.value);
+              loadData(e.target.value);
+            }}
+            className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold"
+          >
+            {bulletins.map((b) => (
+              <option key={b.id} value={b.id}>{b.ref_code || `BLQ-${b.id}`} · {b.theme}</option>
+            ))}
+          </select>
 
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200">
-            Review, approve and publish a versioned issue proof.
-          </p>
+          {current && (
+            <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
+              {current.layout_stage || current.status}
+            </span>
+          )}
         </div>
 
-        {/* Bulletin selection */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-            <div className="w-full max-w-xl">
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Bulletin
-              </label>
+        <button
+          type="button"
+          onClick={() => onNavigate?.("Proofreading & Quality Check")}
+          className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+        >
+          Review Quality Checks
+        </button>
+      </div>
 
-              <select
-                value={bulletin}
-                onChange={(e) => {
-                  setBulletin(e.target.value);
-                  setDesignReviewed(false);
-                  setDraftReady(false);
-                  setSubmitted(false);
-                }}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-              >
-                {bulletins.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => setModal("Complete proof")}
-                className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                Open complete proof
-              </button>
-
-              <button
-                onClick={() => setModal("Quality checks")}
-                className="rounded-lg bg-[#e8f5f2] px-4 py-2.5 text-sm font-semibold text-[#267d73] transition hover:bg-[#d9eee8]"
-              >
-                Review quality checks
-              </button>
-            </div>
-          </div>
+      {!current ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-400">
+          No active bulletins pending final approval.
         </div>
-
-        {/* Selected bulletin */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 p-6">
-            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#398b82]">
-                  Selected bulletin
-                </p>
-
-                <h2 className="mt-2 text-xl font-bold text-[#173c50]">
-                  {bulletin}
+                <h2 className="text-xl font-bold text-[#10283f]">
+                  {current.ref_code} · {current.theme}
                 </h2>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      designReviewed
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {designReviewed ? "Design reviewed" : "Design pending"}
-                  </span>
-
-                  {draftReady && (
-                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                      Draft ready
-                    </span>
-                  )}
-
-                  {submitted && (
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                      Submitted for review
-                    </span>
-                  )}
-                </div>
-
-                <p className="mt-4 text-sm text-slate-500">
-                  Proof version — · {blockers} blockers · {warnings} unacknowledged warnings
+                <p className="text-xs text-slate-500">
+                  Proof Version {current.proof_version || 0} · {quality?.blockers.length ?? 0} blockers · {quality?.unacknowledgedWarnings.length ?? 0} unacknowledged warnings
                 </p>
               </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={confirmDesignReview}
-                  disabled={designReviewed}
-                  className="rounded-lg border border-[#c8e5df] px-4 py-2.5 text-sm font-semibold text-[#267d73] transition hover:bg-[#eff9f5] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {designReviewed ? "Design review confirmed" : "Confirm design review"}
-                </button>
-
-                <button
-                  onClick={markDraftReady}
-                  disabled={draftReady}
-                  className="rounded-lg bg-[#16465b] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#10374a] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {draftReady ? "Draft ready" : "Mark draft ready"}
-                </button>
-
-                <button
-                  onClick={submitForReview}
-                  disabled={submitted}
-                  className="rounded-lg bg-[#267d73] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e675f] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {submitted ? "Submitted" : "Submit for review"}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Section inventory */}
-          <div className="p-6">
-            <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-              <div>
-                <h3 className="text-lg font-bold text-[#173c50]">
-                  Section inventory
-                </h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  Review the sections included in this bulletin proof.
-                </p>
-              </div>
-
-              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                {sections.length} sections
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${current.design_confirmed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+                {current.design_confirmed ? "Design Confirmed" : "Design Pending"}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {sections.map((section, index) => (
-                <div
-                  key={section}
-                  className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 transition hover:border-[#9bcfc2] hover:bg-[#f7fbfa]"
+            <div className="flex flex-wrap gap-2 border-y border-slate-100 py-4">
+              {["Submitted for Review", "Resubmitted"].includes(current.layout_stage) && (
+                <button
+                  type="button"
+                  disabled={!isApprover}
+                  onClick={handleStartReview}
+                  className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#edf6f4] text-sm font-bold text-[#398b82]">
-                      {String(index + 1).padStart(2, "0")}
+                  Start Issue Review
+                </button>
+              )}
+              {["Submitted for Review", "Resubmitted", "Review in Progress"].includes(current.layout_stage) && (
+                <button
+                  type="button"
+                  disabled={!isApprover}
+                  onClick={() =>
+                    setEsignModal({
+                      action: "request_corrections",
+                      title: "Request Proof Corrections (E-Sign)",
+                      meaning: `Requested corrections on ${current.ref_code} proof`,
+                      requireRemarks: true,
+                    })
+                  }
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 disabled:opacity-45"
+                >
+                  Request Corrections
+                </button>
+              )}
+              {current.layout_stage === "Review in Progress" && (
+                <button
+                  type="button"
+                  disabled={!isApprover}
+                  onClick={() =>
+                    setEsignModal({
+                      action: "approve",
+                      title: "Approve Bulletin for Publishing (E-Sign)",
+                      meaning: `Final Publication Approver approved ${current.ref_code} Proof v${current.proof_version}`,
+                      requireRemarks: true,
+                    })
+                  }
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
+                >
+                  ✍ Approve for Publishing
+                </button>
+              )}
+              {current.layout_stage === "Approved for Publishing" && (
+                <button
+                  type="button"
+                  disabled={!isApprover}
+                  onClick={() =>
+                    setEsignModal({
+                      action: "publish",
+                      title: "Publish Immutable Edition (E-Sign)",
+                      meaning: `Published ${current.ref_code} to the digital archive`,
+                      requireRemarks: false,
+                    })
+                  }
+                  className="rounded-xl bg-[#087f83] px-5 py-2.5 text-xs font-bold text-white shadow disabled:opacity-45"
+                >
+                  ✍ Publish Edition Now
+                </button>
+              )}
+            </div>
+
+            <div>
+              <h3 className="mb-3 text-sm font-bold text-[#10283f]">Section Inventory</h3>
+              <div className="space-y-2">
+                {(current.sections || []).map((sec) => (
+                  <div key={sec.key} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-2.5 text-sm">
+                    <div>
+                      <p className="font-semibold text-[#10283f]">{sec.title}</p>
+                      <p className="text-xs text-slate-400">
+                        {(sec.items || []).map((x) => x.title).join(" · ") || (sec.text ? "Static text configured" : "Empty")}
+                      </p>
                     </div>
-
-                    <p className="text-sm font-semibold text-slate-700">
-                      {section}
-                    </p>
+                    <span className="font-bold text-[#087f83]">{(sec.items || []).length}</span>
                   </div>
-
-                  <span className="ml-3 flex h-8 min-w-8 items-center justify-center rounded-lg bg-slate-100 px-2 text-sm font-bold text-slate-600">
-                    0
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Information note */}
-        <div className="flex gap-3 rounded-xl border border-[#d7e9e5] bg-[#eff8f6] p-4">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#398b82]">
-            <span className="font-bold">i</span>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[#173c50]">
-              Publication readiness
-            </p>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              Resolve publication blockers and review outstanding warnings before the final bulletin is submitted.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Action modal */}
-      {modal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-          onClick={() => setModal("")}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#398b82]">
-                  Final Bulletin Approval
-                </p>
-                <h3 className="mt-2 text-xl font-bold text-[#173c50]">
-                  {modal === "Complete proof"
-                    ? "Complete proof"
-                    : modal === "Quality checks"
-                    ? "Review quality checks"
-                    : "Action update"}
-                </h3>
+                ))}
               </div>
-
-              <button
-                onClick={() => setModal("")}
-                className="rounded-lg px-3 py-1 text-xl text-slate-400 hover:bg-slate-100"
-              >
-                ×
-              </button>
             </div>
+          </section>
 
-            {modal === "Complete proof" ? (
-              <div className="mt-5 space-y-3">
-                <p className="text-sm text-slate-600">
-                  Selected bulletin: <strong>{bulletin}</strong>
-                </p>
-                <p className="text-sm text-slate-600">
-                  Proof version: —
-                </p>
-                <p className="text-sm text-slate-600">
-                  Section inventory: {sections.length} sections, 0 linked records in each section.
-                </p>
-                <p className="text-sm text-amber-700">
-                  Complete proof preview is not connected yet.
-                </p>
-              </div>
-            ) : modal === "Quality checks" ? (
-              <div className="mt-5 space-y-3">
-                <div className="flex items-center justify-between rounded-lg border border-rose-100 bg-rose-50 p-3">
-                  <span className="text-sm font-medium text-slate-700">
-                    Blocking errors
-                  </span>
-                  <strong className="text-rose-700">{blockers}</strong>
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-3 text-sm font-bold text-[#10283f]">Proof Comments</h3>
+              {isApprover && (
+                <form onSubmit={handleAddComment} className="mb-3 space-y-2">
+                  <select
+                    value={commentSection}
+                    onChange={(e) => setCommentSection(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="Complete proof">Complete proof</option>
+                    {(current.sections || []).map((s) => <option key={s.key} value={s.title}>{s.title}</option>)}
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Add proof comment..."
+                      className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                    />
+                    <button type="submit" className="rounded-lg bg-[#087f83] px-3 py-1.5 text-xs font-semibold text-white">
+                      Add
+                    </button>
+                  </div>
+                </form>
+              )}
+              {(current.proof_comments || []).length === 0 ? (
+                <p className="text-xs text-slate-400">No proof comments.</p>
+              ) : (
+                <div className="space-y-2">
+                  {current.proof_comments.map((c) => (
+                    <div key={c.id} className="rounded-lg border border-slate-200 p-2.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="font-bold">{c.section}</span>
+                        {!c.resolved && canResolve ? (
+                          <button type="button" onClick={() => handleResolveComment(c.id)} className="text-[#087f83] font-bold">
+                            Resolve
+                          </button>
+                        ) : (
+                          <span className="text-emerald-700 font-bold">{c.resolved ? "Resolved" : "Open"}</span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-slate-600">{c.note}</p>
+                    </div>
+                  ))}
                 </div>
+              )}
+            </section>
 
-                <div className="flex items-center justify-between rounded-lg border border-amber-100 bg-amber-50 p-3">
-                  <span className="text-sm font-medium text-slate-700">
-                    Unacknowledged warnings
-                  </span>
-                  <strong className="text-amber-700">{warnings}</strong>
-                </div>
-
-                <p className="text-sm text-slate-500">
-                  Open the Proofreading & Quality Check module to review and resolve these items.
-                </p>
-              </div>
-            ) : (
-              <p className="mt-5 text-sm leading-6 text-slate-600">
-                {modal}
-              </p>
-            )}
-
-            <div className="mt-6 flex justify-end">
-              <button
-                onClick={() => setModal("")}
-                className="rounded-lg bg-[#16465b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#10374a]"
-              >
-                Close
-              </button>
-            </div>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-3 text-sm font-bold text-[#10283f]">Approval History</h3>
+              <ul className="space-y-2 border-l-2 border-teal-200 pl-4">
+                {(current.history || []).slice().reverse().map((h, i) => (
+                  <li key={i} className="text-xs">
+                    <p className="font-bold text-[#10283f]">{h.message}</p>
+                    <p className="text-[11px] text-slate-400">{h.by} · {h.at ? new Date(h.at).toLocaleString() : ""}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
         </div>
       )}
+
+      <ESignModal
+        isOpen={!!esignModal}
+        onClose={() => setEsignModal(null)}
+        onConfirm={handleESignDecision}
+        loading={esignBusy}
+        actionTitle={esignModal?.title}
+        defaultMeaning={esignModal?.meaning}
+        requireRemarks={!!esignModal?.requireRemarks}
+      />
     </div>
   );
 }

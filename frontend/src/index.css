@@ -1,4 +1,105 @@
 @import "tailwindcss";
+
+:root {
+  --ql-bg: #f4f7fa;
+  --ql-surface: #ffffff;
+  --ql-surface-alt: #f8fbfc;
+  --ql-border: #e2e8f0;
+  --ql-text: #10283f;
+  --ql-muted: #566a7d;
+}
+
+:root.dark {
+  --ql-bg: #0b1622;
+  --ql-surface: #132234;
+  --ql-surface-alt: #182c42;
+  --ql-border: #263c54;
+  --ql-text: #e6f0f8;
+  --ql-muted: #98aec2;
+}
+
+body {
+  background-color: var(--ql-bg);
+  color: var(--ql-text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Global Dark Mode overrides across workspace & admin Tailwind classes */
+:root.dark .bg-white,
+:root.dark .bg-white\/95,
+:root.dark .bg-white\/90 {
+  background-color: #132234 !important;
+}
+
+:root.dark .bg-\[\#f4f7fa\],
+:root.dark .bg-\[\#f4f7fb\],
+:root.dark .bg-\[\#f8fbfa\],
+:root.dark .bg-slate-50,
+:root.dark .bg-slate-100,
+:root.dark .bg-\[\#f6faf8\],
+:root.dark .bg-\[\#f0faf6\],
+:root.dark .bg-\[\#f7f9fc\] {
+  background-color: #0e1a28 !important;
+}
+
+:root.dark .border-slate-200,
+:root.dark .border-slate-100,
+:root.dark .border-slate-300,
+:root.dark .border-\[\#e5eeeb\],
+:root.dark .border-\[\#e6efeb\],
+:root.dark .border-\[\#e5eaf0\],
+:root.dark .border-\[\#e1e8ef\],
+:root.dark .border-\[\#dce4ed\] {
+  border-color: #263c54 !important;
+}
+
+:root.dark .text-slate-900,
+:root.dark .text-slate-800,
+:root.dark .text-slate-700,
+:root.dark .text-\[\#10283f\],
+:root.dark .text-\[\#172f4f\],
+:root.dark .text-\[\#173d42\],
+:root.dark .text-\[\#284b49\] {
+  color: #e8f1f8 !important;
+}
+
+:root.dark .text-slate-600,
+:root.dark .text-slate-500,
+:root.dark .text-slate-400,
+:root.dark .text-\[\#536d69\],
+:root.dark .text-\[\#52657c\],
+:root.dark .text-\[\#839895\],
+:root.dark .text-\[\#8a9d98\] {
+  color: #9cb2c6 !important;
+}
+
+:root.dark input:not([type="checkbox"]):not([type="radio"]),
+:root.dark select,
+:root.dark textarea {
+  background-color: #0d1926 !important;
+  color: #e8f1f8 !important;
+  border-color: #2b435e !important;
+}
+
+:root.dark table thead,
+:root.dark thead {
+  background-color: #16293e !important;
+  color: #b4c8da !important;
+}
+
+:root.dark tbody tr:hover {
+  background-color: #182c42 !important;
+}
+
+/* Preserve A4 paper preview readability in dark mode */
+:root.dark .a4-paper {
+  background-color: #ffffff !important;
+  color: #202b3a !important;
+}
+:root.dark .a4-paper * {
+  color: inherit;
+}
+
 .sidebar-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(174, 229, 213, 0.28) transparent;
@@ -19,4 +120,162 @@
 
 .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(174, 229, 213, 0.55);
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+}
+
+/* Rich text / formatted HTML article typography */
+.ql-editor-surface:empty::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.ql-rich {
+  line-height: 1.68;
+  word-break: break-word;
+}
+
+.ql-rich h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.45rem;
+}
+
+.ql-rich h3 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin-top: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.ql-rich h4 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  margin-top: 0.7rem;
+  margin-bottom: 0.3rem;
+}
+
+.ql-rich p {
+  margin-bottom: 0.65rem;
+}
+
+.ql-rich p:last-child {
+  margin-bottom: 0;
+}
+
+.ql-rich ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.ql-rich ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.ql-rich li {
+  margin-bottom: 0.25rem;
+}
+
+.ql-rich blockquote {
+  border-left: 4px solid #087f83;
+  background-color: #f0fdfa;
+  padding: 0.55rem 0.9rem;
+  margin: 0.7rem 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+  font-style: italic;
+}
+
+.ql-rich a {
+  color: #087f83;
+  text-decoration: underline;
+}
+
+.ql-rich table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+}
+
+.ql-rich th,
+.ql-rich td {
+  border: 1px solid #cbd5e1;
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+
+.ql-rich th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+}
+
+.ql-rich pre {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  overflow-x: auto;
+  margin: 0.65rem 0;
+  font-size: 0.82rem;
+}
+
+.ql-rich code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.ql-rich hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 0.9rem 0;
+}
+
+.ql-rich img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem 0;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+}
+
+:root.dark .ql-rich blockquote {
+  background-color: #13283d !important;
+  border-left-color: #2dd4bf !important;
+}
+
+:root.dark .ql-rich th {
+  background-color: #182c42 !important;
+}
+
+:root.dark .ql-rich th,
+:root.dark .ql-rich td {
+  border-color: #2a415b !important;
+}
+
+:root.dark .ql-rich a {
+  color: #2dd4bf !important;
+}
+
+:root.dark .a4-paper .ql-rich th {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+:root.dark .a4-paper .ql-rich td,
+:root.dark .a4-paper .ql-rich th {
+  border-color: #cbd5e1 !important;
+}
+
+:root.dark .a4-paper .ql-rich blockquote {
+  background-color: #f0fdfa !important;
+  color: #1e293b !important;
 }

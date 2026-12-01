@@ -1,4 +1,4 @@
-
+import { useEffect, useState } from "react";
 import CallForArticles from "../pages/CallForArticles";
 import ArticleSubmissions from "../pages/ArticleSubmissions";
 import MyArticles from "../pages/MyArticles";
@@ -20,215 +20,117 @@ import ContributorEditorialDirectory from "../pages/ContributorEditorialDirector
 import AnalyticsReports from "../pages/AnalyticsReports";
 import Notifications from "../pages/Notifications";
 import SettingsDataManagement from "../pages/SettingsDataManagement";
-import { useState, useEffect } from "react";
-
-const roleNames = {
-  admin: "System Administrator",
-  author: "Contributor / Author",
-  coord: "Editorial Coordinator",
-  section: "Section Editor",
-  tech: "Technical Reviewer",
-  fact: "Fact Checker",
-  chief: "Editor-in-Chief · Uday Sir",
-  design: "Graphics & Design Editor",
-  approver: "Final Publication Approver",
-  reader: "Reader",
-};
-
-
-const getLoggedInUser = () => {
-  const storedUser =
-    sessionStorage.getItem("user") ||
-    localStorage.getItem("user");
-
-  try {
-    return storedUser ? JSON.parse(storedUser) : null;
-  } catch (error) {
-    console.error("User data error:", error);
-    return null;
-  }
-};
-
+import AccessDenied from "../components/AccessDenied";
+import ApplicationGuideModal from "../components/ApplicationGuideModal";
+import { useTheme } from "../context/ThemeContext";
+import { canAccessModule, getLoggedInUser } from "../utils/rbac";
+import { getNotifications } from "../services/api";
 
 function MainLayout() {
   const [activePage, setActivePage] = useState("Executive Dashboard");
   const [loggedInUser] = useState(getLoggedInUser);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { theme, setTheme } = useTheme();
 
-const [role, setRole] = useState(
-  loggedInUser?.role || ""
-);
-  const [simulatingRole, setSimulatingRole] = useState(null);
-
-  // Global theme for the complete software
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem("qlb-theme") || "light";
-  });
+  const role = loggedInUser?.role || "";
 
   useEffect(() => {
-    localStorage.setItem("qlb-theme", theme);
-  }, [theme]);
+    const loadUnread = async () => {
+      try {
+        const res = await getNotifications();
+        setUnreadCount((res.notifications || []).filter((n) => !n.is_read).length);
+      } catch {
+        // Silent
+      }
+    };
+    loadUnread();
+  }, [activePage]);
 
-  useEffect(() => {
-    if (!simulatingRole) return;
+  const permitted = canAccessModule(role, activePage);
 
-    const timer = setTimeout(() => {
-      setSimulatingRole(null);
-    }, 3000);
+  const renderPage = () => {
+    if (!permitted) {
+      return (
+        <AccessDenied
+          moduleName={activePage}
+          role={role}
+          onBack={() => setActivePage("Executive Dashboard")}
+        />
+      );
+    }
 
-    return () => clearTimeout(timer);
-  }, [simulatingRole]);
-
-  const handleRoleChange = (newRole) => {
-    setRole(newRole);
-    setSimulatingRole(newRole);
+    if (activePage === "Executive Dashboard") {
+      return role === "Reader" ? (
+        <ReaderDashboard onNavigate={setActivePage} user={loggedInUser} />
+      ) : (
+        <Dashboard onNavigate={setActivePage} role={role} user={loggedInUser} />
+      );
+    }
+    if (activePage === "Bulletin Management") return <BulletinManagement role={role} />;
+    if (activePage === "Call for Articles") return <CallForArticles role={role} onNavigate={setActivePage} />;
+    if (activePage === "Article Submissions") return <ArticleSubmissions role={role} user={loggedInUser} />;
+    if (activePage === "My Articles") return <MyArticles role={role} user={loggedInUser} />;
+    if (activePage === "Editorial Review Desk") return <EditorialReviewDesk role={role} user={loggedInUser} />;
+    if (activePage === "Editor-in-Chief Approval") return <EditorInChiefApproval role={role} user={loggedInUser} />;
+    if (activePage === "Content Library") return <ContentLibrary role={role} />;
+    if (activePage === "Sunday Learning Journey") return <SundayLearningJourney role={role} />;
+    if (activePage === "Global Regulatory Intelligence") return <GlobalRegulatoryIntelligence role={role} />;
+    if (activePage === "Indian Regulatory Intelligence") return <IndianRegulatoryIntelligence role={role} />;
+    if (activePage === "Bulletin Studio") return <BulletinStudio role={role} onNavigate={setActivePage} />;
+    if (activePage === "Proofreading & Quality Check") return <ProofreadingQualityCheck role={role} onNavigate={setActivePage} />;
+    if (activePage === "Final Bulletin Approval") return <FinalBulletinApproval role={role} onNavigate={setActivePage} />;
+    if (activePage === "Published Editions") return <PublishedEditions role={role} />;
+    if (activePage === "Contributor & Editorial Directory") return <ContributorEditorialDirectory role={role} />;
+    if (activePage === "Analytics & Reports") return <AnalyticsReports role={role} />;
+    if (activePage === "Notifications") {
+      return (
+        <Notifications
+          onUnreadChange={setUnreadCount}
+          onOpenRecord={(targetType) => {
+            if (targetType === "BULLETIN") setActivePage("Final Bulletin Approval");
+            else if (targetType === "CALL") setActivePage("Call for Articles");
+            else if (targetType === "PUBLISHED_EDITION") setActivePage("Published Editions");
+            else if (role === "Contributor / Author") setActivePage("My Articles");
+            else if (role === "Editor-in-Chief") setActivePage("Editor-in-Chief Approval");
+            else setActivePage("Editorial Review Desk");
+          }}
+        />
+      );
+    }
+    if (activePage === "Settings & Data Management") {
+      return <SettingsDataManagement theme={theme} onThemeChange={setTheme} role={role} user={loggedInUser} />;
+    }
+    return <Dashboard onNavigate={setActivePage} role={role} user={loggedInUser} />;
   };
 
   return (
-    <div
-      data-theme={theme}
-      className={`app-theme min-h-screen ${
-        theme === "dark" ? "dark" : "light"
-      }`}
-    >
+    <div data-theme={theme} className={`min-h-screen ${theme === "dark" ? "dark" : "light"}`}>
       <div className="flex min-h-screen bg-[#f4f7fa]">
-        {/* Left Sidebar */}
         <Sidebar
           onNavigate={setActivePage}
           activePage={activePage}
           role={role}
+          isOpen={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
         />
 
-        {/* Right Main Area */}
         <div className="relative min-w-0 flex-1">
-          {/* Top Navbar */}
           <Navbar
             activePage={activePage}
             onNavigate={setActivePage}
-            role={role}
-            onRoleChange={handleRoleChange}
+            user={loggedInUser}
+            unreadCount={unreadCount}
+            onOpenGuide={() => setGuideOpen(true)}
+            onOpenMenu={() => setMobileMenuOpen(true)}
           />
 
-          {/* Page Content */}
-          <main className="p-6">
-            {role === "reader" ? (
-              <ReaderDashboard onNavigate={setActivePage} />
-            ) : activePage === "Bulletin Management" ? (
-              <BulletinManagement role={role} />
-            ) : activePage === "Call for Articles" ? (
-              <CallForArticles role={role} />
-            ) : activePage === "Article Submissions" ? (
-              <ArticleSubmissions role={role} />
-            ) : activePage === "My Articles" ? (
-              <MyArticles role={role} />
-            ) : activePage === "Editorial Review Desk" ? (
-              <EditorialReviewDesk />
-            ) : activePage === "Editor-in-Chief Approval" ? (
-              <EditorInChiefApproval />
-            ) : activePage === "Content Library" ? (
-              <ContentLibrary />
-            ) : activePage === "Sunday Learning Journey" ? (
-              <SundayLearningJourney />
-            ) : activePage === "Global Regulatory Intelligence" ? (
-              <GlobalRegulatoryIntelligence />
-            ) : activePage === "Indian Regulatory Intelligence" ? (
-              <IndianRegulatoryIntelligence />
-            ) : activePage === "Bulletin Studio" ? (
-              <BulletinStudio />
-            ) : activePage === "Proofreading & Quality Check" ? (
-              <ProofreadingQualityCheck />
-            ) : activePage === "Final Bulletin Approval" ? (
-              <FinalBulletinApproval />
-            ) : activePage === "Published Editions" ? (
-              <PublishedEditions />
-            ) : activePage === "Contributor & Editorial Directory" ? (
-              <ContributorEditorialDirectory />
-            ) : activePage === "Analytics & Reports" ? (
-              <AnalyticsReports />
-            ) : activePage === "Notifications" ? (
-              <Notifications
-                onOpenRecord={() => setActivePage("Editorial Review Desk")}
-              />
-            ) : activePage === "Settings & Data Management" ? (
-              <SettingsDataManagement
-                theme={theme}
-                onThemeChange={setTheme}
-              />
-            ) : (
-              <Dashboard
-                onNavigate={setActivePage}
-                role={role}
-              />
-            )}
-          </main>
-
-          {/* Role Simulation Popup */}
-          {simulatingRole && (
-            <div className="fixed bottom-6 right-6 z-[200] w-[min(340px,calc(100vw-32px))] animate-[slideIn_0.3s_ease-out]">
-              <div className="overflow-hidden rounded-2xl border border-teal-100 bg-white shadow-[0_12px_40px_rgba(16,40,63,0.18)]">
-                <div className="flex items-center gap-3 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                    <svg
-                      className="h-5 w-5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[#10283f]">
-                      Simulating {roleNames[simulatingRole]}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setSimulatingRole(null)}
-                    aria-label="Close notification"
-                    className="shrink-0 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                <div className="h-1 bg-slate-100">
-                  <div className="h-full w-full origin-left animate-[shrink_3s_linear_forwards] rounded-full bg-teal-500" />
-                </div>
-              </div>
-            </div>
-          )}
+          <main className="p-4 md:p-6">{renderPage()}</main>
         </div>
       </div>
 
-      <style>
-        {`
-          @keyframes slideIn {
-            from {
-              opacity: 0;
-              transform: translateY(12px);
-            }
-            to {
-              opacity: 1;
-              transform: translateY(0);
-            }
-          }
-
-          @keyframes shrink {
-            from {
-              transform: scaleX(1);
-            }
-            to {
-              transform: scaleX(0);
-            }
-          }
-        `}
-      </style>
+      <ApplicationGuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

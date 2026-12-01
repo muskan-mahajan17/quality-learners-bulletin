@@ -1,225 +1,141 @@
+import { useEffect, useState } from "react";
+import { exportSystemBackup, getSystemSettings, updateSystemSettings } from "../services/api";
+import { isAdminRole } from "../utils/rbac";
 
-import React, { useState } from "react";
-
-const contributors = [
-  "Demo Contributor",
-  "Pankaj Kumar Srivastava",
-  "Rajendra N. Dadhich",
-  "Dr Sanjit Singh Lamba",
-  "Dr Ashok Omray",
-  "Hari Vayas Bansal",
-  "Dr Subhash Pande",
-  "Dr Govind Shankar Pande",
-  "Mr Amit Guru",
-  "Udaykumar K Rakibe",
-];
-
-export default function SettingsDataManagement({
-  theme = "light",
-  onThemeChange,
-}) {
-  const [contributor, setContributor] = useState("Demo Contributor");
+export default function SettingsDataManagement({ theme = "light", onThemeChange, role, user }) {
+  const isAdmin = isAdminRole(role);
+  const [prefix, setPrefix] = useState("BLQ");
   const [message, setMessage] = useState("");
+  const [loadingBackup, setLoadingBackup] = useState(false);
 
-  const dark = theme === "dark";
+  useEffect(() => {
+    getSystemSettings()
+      .then((res) => {
+        if (res.settings?.bulletin_prefix) setPrefix(res.settings.bulletin_prefix);
+      })
+      .catch(() => {});
+  }, []);
 
-  const colors = {
-    page: dark
-      ? "bg-[#101c2b] text-slate-100"
-      : "bg-[#f4f7fb] text-slate-800",
-    panel: dark
-      ? "bg-[#19283a] border-slate-700"
-      : "bg-white border-slate-200",
-    muted: dark ? "text-slate-400" : "text-slate-500",
-    heading: dark ? "text-white" : "text-slate-800",
-    input: dark
-      ? "bg-[#101c2b] border-slate-600 text-slate-100"
-      : "bg-white border-slate-200 text-slate-700",
-    divider: dark ? "border-slate-700" : "border-slate-100",
+  const handleSavePrefix = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await updateSystemSettings({ bulletin_prefix: prefix });
+      setMessage(res.message);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      setLoadingBackup(true);
+      const dump = await exportSystemBackup();
+      const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `quality-learners-mysql-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setMessage("MySQL database JSON backup exported.");
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setLoadingBackup(false);
+    }
   };
 
   return (
-    <div className={`min-h-screen p-4 md:p-7 transition-colors duration-300 ${colors.page}`}>
-      <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-6 pb-8">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
+          Preferences & System Management
+        </p>
+        <h1 className="text-3xl font-bold text-[#10283f]">Settings & Data Management</h1>
+      </div>
 
-        {/* Header */}
-        <div className="rounded-2xl bg-gradient-to-r from-[#102f46] via-[#145467] to-[#176d72] p-6 text-white shadow-lg md:p-7">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-teal-200">
-            Workspace / Administration
-          </p>
-          <h1 className="text-3xl font-extrabold">
-            Settings & Data Management
-          </h1>
-          <p className="mt-2 text-sm text-slate-200">
-            Manage preferences, storage and backups.
-          </p>
+      {message && (
+        <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-800">
+          <span>{message}</span>
+          <button onClick={() => setMessage("")} className="text-xs font-bold">✕</button>
         </div>
+      )}
 
-        {message && (
-          <div className={`rounded-xl border px-4 py-3 text-sm ${
-            dark
-              ? "border-teal-800 bg-teal-950 text-teal-200"
-              : "border-teal-200 bg-teal-50 text-teal-800"
-          }`}>
-            {message}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+          <div>
+            <h2 className="text-lg font-bold text-[#10283f]">Appearance & Profile</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Switch between Light and Dark mode across the entire application.
+            </p>
           </div>
-        )}
 
-        {/* Single Settings Workspace */}
-        <div className={`overflow-hidden rounded-2xl border shadow-sm ${colors.panel}`}>
-
-          {/* Workspace Preferences */}
-          <section className="p-5 md:p-7">
-            <h2 className={`text-lg font-bold ${colors.heading}`}>
-              Workspace preferences
-            </h2>
-            <p className={`mt-1 text-sm ${colors.muted}`}>
-              Customize your workspace appearance and simulated identity.
-            </p>
-
-            <div className="mt-6 grid gap-6 md:grid-cols-2">
-
-              {/* Global Theme */}
-              <div>
-                <label className={`mb-3 block text-sm font-semibold ${colors.heading}`}>
-                  Display theme
-                </label>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {["light", "dark"].map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => onThemeChange?.(item)}
-                      className={`rounded-xl border px-4 py-3 text-sm font-bold capitalize transition ${
-                        theme === item
-                          ? "border-teal-500 bg-teal-500/15 text-teal-500"
-                          : dark
-                            ? "border-slate-600 text-slate-300 hover:bg-slate-700"
-                            : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {item === "light" ? "☀ " : "☾ "}
-                      {item}
-                      {theme === item && " ✓"}
-                    </button>
-                  ))}
-                </div>
-
-                <p className={`mt-2 text-xs ${colors.muted}`}>
-                  Theme selection applies to the application workspace.
-                </p>
-              </div>
-
-              {/* Simulated Contributor */}
-              <div>
-                <label className={`mb-3 block text-sm font-semibold ${colors.heading}`}>
-                  Simulated contributor
-                </label>
-
-                <select
-                  value={contributor}
-                  onChange={(e) => setContributor(e.target.value)}
-                  className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-teal-500 ${colors.input}`}
-                >
-                  {contributors.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-
-                <p className={`mt-2 text-xs leading-relaxed ${colors.muted}`}>
-                  Use the role selector in the header to simulate permissions.
-                  This local workspace is shared by the simulated identities
-                  in this browser profile.
-                </p>
-              </div>
-            </div>
-
-            {/* Restart Tour */}
-            <div className={`mt-6 flex flex-col justify-between gap-4 border-t pt-5 sm:flex-row sm:items-center ${colors.divider}`}>
-              <div>
-                <h3 className={`font-bold ${colors.heading}`}>
-                  Restart product tour
-                </h3>
-                <p className={`mt-1 text-sm ${colors.muted}`}>
-                  Restart the guided application tour.
-                </p>
-              </div>
-
+          <div className="grid grid-cols-2 gap-3">
+            {["light", "dark"].map((item) => (
               <button
+                key={item}
                 type="button"
-                onClick={() => setMessage("Product tour restart requested.")}
-                className="rounded-xl bg-[#153b50] px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-700"
+                onClick={() => onThemeChange?.(item)}
+                className={`rounded-xl border px-4 py-3 text-sm font-bold capitalize transition ${
+                  theme === item
+                    ? "border-[#087f83] bg-teal-50 text-[#087f83]"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
               >
-                ↻ Restart product tour
+                {item === "light" ? "☀ Light Mode" : "☾ Dark Mode"} {theme === item ? "✓" : ""}
               </button>
-            </div>
-          </section>
+            ))}
+          </div>
 
-          <div className={`border-t ${colors.divider}`} />
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs space-y-1">
+            <p><strong>Signed-in User:</strong> {user?.fullName || user?.username}</p>
+            <p><strong>Username:</strong> @{user?.username}</p>
+            <p><strong>Assigned Role:</strong> {role}</p>
+          </div>
+        </section>
 
-          {/* Local Data and Backups */}
-          <section className="p-5 md:p-7">
-            <h2 className={`text-lg font-bold ${colors.heading}`}>
-              Local data and backups
-            </h2>
-            <p className={`mt-1 text-sm ${colors.muted}`}>
-              Review workspace storage and attachment information.
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+          <div>
+            <h2 className="text-lg font-bold text-[#10283f]">MySQL Data & Numbering</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              All records, workflows, and e-signatures are stored permanently in MySQL.
             </p>
+          </div>
 
-            <div className={`mt-5 rounded-xl border p-5 ${
-              dark
-                ? "border-blue-900 bg-blue-950/40"
-                : "border-blue-100 bg-blue-50/70"
-            }`}>
-              <h3 className={`font-bold ${colors.heading}`}>
-                Workspace storage information
-              </h3>
-              <p className={`mt-2 text-sm leading-relaxed ${colors.muted}`}>
-                Sir's prototype describes browser-based IndexedDB storage.
-                This project currently uses its connected backend and MySQL
-                database for application records. Backup and restore
-                operations need to be connected to the actual storage system.
+          <form onSubmit={handleSavePrefix} className="flex gap-2">
+            <input
+              value={prefix}
+              disabled={!isAdmin}
+              onChange={(e) => setPrefix(e.target.value.toUpperCase())}
+              maxLength={12}
+              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm disabled:opacity-50"
+              placeholder="Bulletin Prefix (e.g. BLQ)"
+            />
+            <button
+              type="submit"
+              disabled={!isAdmin}
+              title={isAdmin ? "Update numbering prefix" : "System Administrator only"}
+              className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
+            >
+              Save Prefix
+            </button>
+          </form>
+
+          <div>
+            <button
+              type="button"
+              disabled={!isAdmin || loadingBackup}
+              title={isAdmin ? "Export full MySQL JSON backup" : "System Administrator only"}
+              onClick={handleExportBackup}
+              className="rounded-xl border border-[#087f83] bg-teal-50 px-5 py-2.5 text-xs font-bold text-[#087f83] disabled:opacity-45"
+            >
+              {loadingBackup ? "Exporting..." : "⬇ Export Full MySQL JSON Backup"}
+            </button>
+            {!isAdmin && (
+              <p className="mt-2 text-xs text-slate-400">
+                Only System Administrator can export backups or modify system numbering.
               </p>
-            </div>
-
-            <div className={`mt-5 flex items-center justify-between rounded-xl border p-5 ${
-              dark
-                ? "border-slate-700 bg-[#101c2b]"
-                : "border-slate-200 bg-slate-50"
-            }`}>
-              <div>
-                <p className={`text-sm font-semibold ${colors.muted}`}>
-                  Attachments
-                </p>
-                <h3 className={`mt-2 text-2xl font-extrabold ${colors.heading}`}>
-                  0.00 MB
-                </h3>
-                <p className={`mt-1 text-sm ${colors.muted}`}>
-                  Across 0 files
-                </p>
-              </div>
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500/15 text-2xl">
-                📎
-              </span>
-            </div>
-
-            <div className={`mt-5 rounded-xl border p-5 ${
-              dark
-                ? "border-amber-900 bg-amber-950/30"
-                : "border-amber-200 bg-amber-50/70"
-            }`}>
-              <h3 className={`font-bold ${colors.heading}`}>
-                Backup, restore and reset
-              </h3>
-              <p className={`mt-2 text-sm leading-relaxed ${colors.muted}`}>
-                Switch to System Administrator for backup, restore and reset.
-              </p>
-            </div>
-          </section>
-        </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

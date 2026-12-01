@@ -1,31 +1,25 @@
-
 import { Navigate } from "react-router-dom";
+import { getLoggedInUser, isAdminRole, normalizeRole } from "./utils/rbac";
 
 function ProtectedRoute({ children, allowedRole }) {
   const token =
     localStorage.getItem("token") ||
     sessionStorage.getItem("token");
 
-  const storedUser =
-    localStorage.getItem("user") ||
-    sessionStorage.getItem("user");
+  const user = getLoggedInUser();
 
-  // Redirect to login if user is not authenticated
-  if (!token || !storedUser) {
+  if (!token || !user) {
     return <Navigate to="/login" replace />;
   }
 
-  let user;
+  if (allowedRole) {
+    const allowedList = Array.isArray(allowedRole) ? allowedRole : [allowedRole];
+    const normalizedAllowed = allowedList.map(normalizeRole);
+    const userRole = normalizeRole(user.role);
 
-  try {
-    user = JSON.parse(storedUser);
-  } catch (error) {
-    return <Navigate to="/login" replace />;
-  }
-
-  // Check whether the user has the required role
-  if (allowedRole && user.role !== allowedRole) {
-    return <Navigate to="/" replace />;
+    if (!normalizedAllowed.includes(userRole)) {
+      return <Navigate to={isAdminRole(userRole) ? "/admin-dashboard" : "/"} replace />;
+    }
   }
 
   return children;

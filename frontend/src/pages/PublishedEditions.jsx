@@ -1,359 +1,230 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getPublishedEditions } from "../services/api";
+import SafeHtml from "../components/SafeHtml";
 
 export default function PublishedEditions() {
+  const [editions, setEditions] = useState([]);
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("All years");
   const [theme, setTheme] = useState("All themes");
-  const [showEdition, setShowEdition] = useState(false);
-  const [selectedEdition, setSelectedEdition] = useState(null);
-// Backend published editions
-const [editions, setEditions] = useState([]);
-const [loading, setLoading] = useState(true);
-const [error, setError] = useState("");
-const [retryCount, setRetryCount] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [viewTab, setViewTab] = useState("read");
+  const [loading, setLoading] = useState(true);
 
-useEffect(() => {
-  const fetchEditions = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  useEffect(() => {
+    getPublishedEditions()
+      .then((res) => setEditions(res.editions || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
-      const response = await fetch(
-        "http://localhost:5000/api/publishing"
-      );
+  const years = useMemo(
+    () => ["All years", ...new Set(editions.map((e) => String(e.pub_year || new Date(e.publication_date).getFullYear())).filter(Boolean))],
+    [editions]
+  );
 
-      const result = await response.json();
+  const themes = useMemo(
+    () => ["All themes", ...new Set(editions.map((e) => e.theme).filter(Boolean))],
+    [editions]
+  );
 
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Unable to fetch published editions."
-        );
-      }
-
-      const records =
-        result.publishing ||
-        result.editions ||
-        result.data ||
-        result.records ||
-        [];
-
-      setEditions(Array.isArray(records) ? records : []);
-    } catch (err) {
-      console.error("Published editions fetch error:", err);
-      setError(err.message || "Unable to load published editions.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  fetchEditions();
-}, [retryCount]);
-
-  const publishedEditions = editions
-  .filter((item) => item.status === "Published")
-  .map((item) => {
-    const publishedDate = new Date(item.created_at);
-
-    return {
-      id: item.id,
-      title: item.bulletin_title,
-      subtitle: item.edition_name,
-      publishedBy: item.published_by,
-      status: item.status,
-      date: publishedDate.toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
-      year: String(publishedDate.getFullYear()),
-      theme: item.edition_name,
-    };
-  });
-
-  const visibleEditions = publishedEditions.filter((item) => {
-  const matchesYear =
-    year === "All years" || year === item.year;
-
-  const matchesTheme =
-    theme === "All themes" || theme === item.theme;
-
-  const matchesSearch =
-    `${item.id} ${item.title} ${item.subtitle} ${item.date} ${item.publishedBy}`
+  const visible = editions.filter((e) => {
+    const eYear = String(e.pub_year || new Date(e.publication_date).getFullYear());
+    const mYear = year === "All years" || eYear === year;
+    const mTheme = theme === "All themes" || e.theme === theme;
+    const mSearch = `${e.ref_code || ""} ${e.bulletin_title || ""} ${e.theme || ""}`
       .toLowerCase()
       .includes(search.toLowerCase());
+    return mYear && mTheme && mSearch;
+  });
 
-  return matchesYear && matchesTheme && matchesSearch;
-});
-
-  const handlePrint = () => {
-    window.print();
+  const getArticleItems = (ed) => {
+    const secs = ed?.snapshot?.sections || [];
+    return secs.flatMap((s) =>
+      (s.resolvedItems || s.items || [])
+        .filter((x) => x.kind === "articles" || x.author)
+        .map((x) => x.record || x)
+    );
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] p-4 md:p-7">
-      <div className="mx-auto max-w-[1500px] space-y-6">
+    <div className="space-y-6 pb-8">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
+          Immutable Digital Archive
+        </p>
+        <h1 className="text-3xl font-bold text-[#10283f]">Published Editions</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Read published bulletin editions, search articles & contributors, and print/save A4 PDFs.
+        </p>
+      </div>
 
-        {/* Header */}
-        <div className="rounded-2xl bg-gradient-to-r from-[#10283f] via-[#16465b] to-[#167b78] p-7 text-white shadow-lg">
-          <p className="text-xs font-semibold uppercase tracking-[3px] text-[#aee5d5]">
-            Workspace / Archive
-          </p>
+      <div className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <input
+          type="search"
+          placeholder="Search edition, reference or theme..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none"
+        />
+        <select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <select value={theme} onChange={(e) => setTheme(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          {themes.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
 
-          <h1 className="mt-3 text-3xl font-bold">
-            Published Editions
-          </h1>
-
-          <p className="mt-3 text-sm leading-6 text-slate-200">
-              {loading
-                ? "Loading editions..."
-                : error
-                ? "Unable to load editions."
-                : `${publishedEditions.length} published ${
-                    publishedEditions.length === 1 ? "edition" : "editions"
-                  } available in the digital archive.`}
-            </p>
+      {loading ? (
+        <p className="py-12 text-center text-sm text-slate-400">Loading published editions...</p>
+      ) : visible.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-400">
+          No published editions match your filters.
         </div>
-
-        {/* Loading State */}
-{loading && (
-  <div className="rounded-xl border border-teal-100 bg-white p-5 text-center text-sm font-medium text-teal-700 shadow-sm">
-    Loading published editions...
-  </div>
-)}
-
-{/* Error State */}
-{!loading && error && (
-  <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-    <p>{error}</p>
-
-    <button
-      onClick={() => setRetryCount((count) => count + 1)}
-      className="mt-4 rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
-    >
-      Try Again
-    </button>
-  </div>
-)}
-
-        {/* Filters */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
-
-          <div className="w-full sm:max-w-xs">
-  <label className="mb-2 block text-sm font-semibold text-slate-700">
-    Search
-  </label>
-
-  <input
-    type="text"
-    value={search}
-    onChange={(e) => setSearch(e.target.value)}
-    placeholder="Search editions..."
-    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-  />
-</div>
-
-          <div className="w-full sm:max-w-xs">
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Publication year
-            </label>
-
-            <select
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-            >
-              <option>All years</option>
-              {[...new Set(publishedEditions.map((item) => item.year))].map(
-  (itemYear) => (
-    <option key={itemYear} value={itemYear}>
-      {itemYear}
-    </option>
-  )
-)}
-            </select>
-          </div>
-
-          <div className="w-full sm:max-w-xs">
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Theme
-            </label>
-
-            <select
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-            >
-              <option>All themes</option>
-              {[...new Set(publishedEditions.map((item) => item.theme))].map(
-  (itemTheme) => (
-    <option key={itemTheme} value={itemTheme}>
-      {itemTheme}
-    </option>
-  )
-)}
-            </select>
-          </div>
-        </div>
-
-        {/* Edition Card */}
-        {visibleEditions.length > 0 ? (
-  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-    {visibleEditions.map((edition) => (
-          <div
-  key={edition.id}
-  className="max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-lg"
->
-
-            <div className="relative overflow-hidden bg-gradient-to-br from-[#10283f] via-[#17445a] to-[#167d79] p-7 text-white md:p-9">
-              <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border-[30px] border-white/10" />
-
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold">
-                  {edition.id} · Published Edition
-                </span>
-
-                <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-teal-100">
-                  Reference edition
-                </span>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {visible.map((ed) => (
+            <article key={ed.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="bg-gradient-to-br from-[#10283f] to-[#145b65] p-5 text-white">
+                <p className="text-xs font-bold text-[#aee5d5]">
+                  {ed.ref_code || `BLQ-${ed.bulletin_id}`} · Version {ed.edition_number}
+                </p>
+                <h2 className="mt-2 font-serif text-xl font-bold">{ed.theme || ed.bulletin_title}</h2>
               </div>
 
-              <p className="relative z-10 mt-10 text-xs font-semibold uppercase tracking-[3px] text-teal-100">
-                Quality Learners™ Bulletin
-              </p>
-
-              <h2 className="relative z-10 mt-3 text-2xl font-bold leading-snug md:text-3xl">
-                {edition.title}
-              </h2>
-
-              <p className="relative z-10 mt-3 text-sm text-slate-200">
-                {edition.subtitle}
-              </p>
-
-              <div className="relative z-10 mt-7 flex items-center gap-2 text-sm text-slate-200">
-                <span>📅</span>
-                {edition.date}
-              </div>
-            </div>
-
-            <div className="space-y-5 p-6 md:p-7">
-
-              <div className="grid grid-cols-2 gap-4">
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <p className="text-xs font-medium text-slate-500">
-                      Published By
-                    </p>
-                    <p className="mt-2 text-lg font-bold text-[#173c50]">
-                      {edition.publishedBy || "—"}
+              <div className="space-y-3 p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-[#10283f]">{ed.bulletin_title}</p>
+                    <p className="text-xs text-slate-400">
+                      {ed.publication_date ? new Date(ed.publication_date).toLocaleDateString() : "—"} · By {ed.published_by_name || "Editorial Office"}
                     </p>
                   </div>
-
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <p className="text-xs font-medium text-slate-500">
-                      Publication Status
-                    </p>
-                    <p className="mt-2 text-lg font-bold text-[#173c50]">
-                      {edition.status}
-                    </p>
-                  </div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                    Published
+                  </span>
                 </div>
 
-              <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row">
-                <button
-                  onClick={() => {
-                    setSelectedEdition(edition);
-                    setShowEdition(true);
-                  }}                   
-                  className="flex-1 rounded-xl bg-[#102f46] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#16465b]"
-                >
-                  Read edition
-                </button>
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(ed);
+                      setViewTab("read");
+                    }}
+                    className="flex-1 rounded-xl bg-[#087f83] px-3 py-2 text-xs font-bold text-white"
+                  >
+                    Read Edition
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(ed);
+                      setViewTab("read");
+                      setTimeout(() => window.print(), 250);
+                    }}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+                  >
+                    Print / PDF
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-slate-100 p-6 shadow-2xl">
+            <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ["read", "Read Edition"],
+                  ["index", "Article Index"],
+                  ["contributors", "Contributors"],
+                ].map(([k, l]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setViewTab(k)}
+                    className={`rounded-xl px-4 py-2 text-xs font-bold ${viewTab === k ? "bg-[#087f83] text-white" : "bg-white text-slate-700"}`}
+                  >
+                    {l}
+                  </button>
+                ))}
                 <button
-                  onClick={handlePrint}
-                  className="flex-1 rounded-xl border border-[#c8e5df] bg-[#eff9f5] px-5 py-3 text-sm font-semibold text-[#267d73] transition hover:bg-[#dff1eb]"
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-xl bg-[#10283f] px-4 py-2 text-xs font-bold text-white"
                 >
-                  Print / Save PDF
+                  Print / Save as PDF
                 </button>
               </div>
+              <button onClick={() => setSelected(null)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold shadow">
+                Close ✕
+              </button>
             </div>
+
+            {viewTab === "read" ? (
+              <div className="space-y-4">
+                {(selected.snapshot?.sections || []).map((sec, idx) => (
+                  <div key={idx} className="a4-paper rounded-xl bg-white p-8 shadow">
+                    <div className="mb-3 flex justify-between border-b border-slate-200 pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                      <span>Quality Learners™ Bulletin</span>
+                      <span>{selected.ref_code || `Edition v${selected.edition_number}`}</span>
                     </div>
-        ))}
-      </div>
-    ) : !loading && !error ? (
-  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <div className="text-4xl">📚</div>
-            <h3 className="mt-3 font-bold text-slate-700">
-              No published editions found
-            </h3>
-            <p className="mt-2 text-sm text-slate-500">
-              Try changing the selected year or theme.
-            </p>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Read Edition Modal */}
-      {showEdition && selectedEdition && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
-          <div className="my-6 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#398b82]">
-                  {selectedEdition.id} · Published Edition
-                </p>
-
-                <h2 className="mt-2 text-2xl font-bold text-[#173c50]">
-                  {selectedEdition.title}
-                </h2>
-
-                <p className="mt-2 text-sm text-slate-500">
-                  {selectedEdition.subtitle}
-                </p>
+                    <h2 className="font-serif text-2xl font-bold text-[#10283f]">{sec.title}</h2>
+                    {sec.content && <p className="mt-3 whitespace-pre-wrap text-sm">{sec.content}</p>}
+                    {sec.text && <p className="mt-3 whitespace-pre-wrap text-sm">{sec.text}</p>}
+                    {(sec.resolvedItems || sec.items || []).map((entry, i) => {
+                      const r = entry.record || entry;
+                      return (
+                        <div key={i} className="mt-4 rounded-xl border border-slate-200 p-4">
+                          <h3 className="text-lg font-bold text-[#10283f]">{r.title || r.title_or_company}</h3>
+                          {(r.author_name || r.author || r.speaker_name) && (
+                            <p className="text-xs font-semibold text-[#087f83]">
+                              {r.author_name || r.author || r.speaker_name}
+                            </p>
+                          )}
+                          {r.abstract && <p className="mt-2 italic text-xs text-slate-600">{r.abstract}</p>}
+                          {(r.content || r.summary || r.summary_observations || r.body) && (
+                            <div className="mt-2 text-sm text-slate-700">
+                              <SafeHtml html={r.content || r.summary || r.summary_observations || r.body} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
-
-              <button
-                onClick={() => setShowEdition(false)}
-                className="rounded-lg px-3 py-1 text-xl text-slate-400 hover:bg-slate-100"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="mt-6 rounded-xl bg-[#f4f8f7] p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#398b82]">
-                Reference edition
-              </p>
-
-              <p className="mt-3 text-sm text-slate-600">
-                Publication date: {selectedEdition.date}
-              </p>
-
-              <p className="mt-2 text-sm text-slate-600">
-                   Published by: {selectedEdition.publishedBy || "—"}
-                 </p>
-
-                 <p className="mt-2 text-sm text-slate-600">
-                   Status: {selectedEdition.status}
-                 </p>
-            </div>
-
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                onClick={handlePrint}
-                className="rounded-lg bg-[#267d73] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1e675f]"
-              >
-                Print / Save PDF
-              </button>
-
-              <button
-                onClick={() => setShowEdition(false)}
-                className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Close
-              </button>
-            </div>
+            ) : viewTab === "index" ? (
+              <div className="rounded-xl bg-white p-6 shadow space-y-3">
+                <h3 className="text-lg font-bold text-[#10283f]">Article Index</h3>
+                {getArticleItems(selected).map((a, i) => (
+                  <div key={i} className="flex justify-between border-b border-slate-100 pb-2 text-sm">
+                    <div>
+                      <p className="font-bold text-[#10283f]">{a.title}</p>
+                      <p className="text-xs text-slate-500">{a.author_name || a.author || "Contributor"}</p>
+                    </div>
+                    <span className="font-mono text-xs text-[#087f83]">{a.ref_code || ""}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl bg-white p-6 shadow space-y-2">
+                <h3 className="text-lg font-bold text-[#10283f]">Contributors & Editorial Credits</h3>
+                <p className="text-sm font-semibold text-[#087f83]">
+                  Editor-in-Chief: {selected.snapshot?.issue?.chief_name || "Udaykumar K Rakibe"}
+                </p>
+                {getArticleItems(selected).map((a, i) => (
+                  <div key={i} className="border-b border-slate-100 py-2 text-sm">
+                    {a.author_name || a.author || "Contributor"}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
