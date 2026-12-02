@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createSession, getBulletins, getDirectory, getSessions, reviewSession } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 export default function SundayLearningJourney({ role }) {
   const canCreate = hasRole(role, "Editorial Coordinator", "Section Editor");
@@ -173,15 +174,15 @@ export default function SundayLearningJourney({ role }) {
             <h3 className="text-lg font-bold text-[#10283f]">New Sunday Learning Journey Session</h3>
             <form onSubmit={handleCreate} className="mt-4 space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <select
+                <Select
                   value={form.bulletin_id}
                   onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   <option value="">Linked bulletin (optional)</option>
                   {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-                </select>
-                <select
+                </Select>
+                <Select
                   onChange={(e) => {
                     const m = directory.find((d) => String(d.id) === e.target.value);
                     if (m) setForm((p) => ({ ...p, speaker_name: m.full_name, designation: m.designation || "", organization: m.organization || "" }));
@@ -190,7 +191,7 @@ export default function SundayLearningJourney({ role }) {
                 >
                   <option value="">Pick speaker from directory</option>
                   {directory.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                </select>
+                </Select>
                 <input
                   required
                   placeholder="Session title *"

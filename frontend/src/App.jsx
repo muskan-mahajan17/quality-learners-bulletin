@@ -4,11 +4,13 @@ import AdminLayout from "./admin-panel/admin-layouts/AdminLayout";
 import Login from "./pages/Login";
 import ProtectedRoute from "./ProtectedRoute";
 import { ThemeProvider } from "./context/ThemeContext";
+import LoginToast from "./components/LoginToast";
 
 function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
+        <LoginToast />
         <Routes>
           <Route path="/login" element={<Login />} />
 

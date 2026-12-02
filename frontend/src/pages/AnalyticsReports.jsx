@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAnalytics, getBulletins } from "../services/api";
+import Select from "../components/Select";
 
 function BarCard({ title, data }) {
   const max = Math.max(1, ...data.map((d) => d.value));
@@ -72,7 +73,7 @@ export default function AnalyticsReports() {
           <h1 className="text-3xl font-bold text-[#10283f]">Analytics & Reports</h1>
         </div>
         <div className="flex gap-2">
-          <select
+          <Select
             value={selectedBulletin}
             onChange={(e) => {
               setSelectedBulletin(e.target.value);
@@ -84,7 +85,7 @@ export default function AnalyticsReports() {
             {bulletins.map((b) => (
               <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>
             ))}
-          </select>
+          </Select>
           <button type="button" onClick={exportCsv} className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-bold text-white">
             Export CSV Report
           </button>

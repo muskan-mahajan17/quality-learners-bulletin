@@ -11,6 +11,7 @@ import {
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
 import SafeHtml from "../components/SafeHtml";
+import Select from "../components/Select";
 import { hasRole } from "../utils/rbac";
 
 const CHECK_LABELS = [
@@ -205,14 +206,14 @@ export default function EditorialReviewDesk({ role }) {
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 min-w-[200px] rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
         />
-        <select
+        <Select
           value={stageFilter}
           onChange={(e) => setStageFilter(e.target.value)}
           className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
         >
           <option value="All">All Review Stages</option>
           {REVIEW_STAGES.map((st) => <option key={st} value={st}>{st}</option>)}
-        </select>
+        </Select>
       </div>
 
       {loading ? (
@@ -522,7 +523,7 @@ export default function EditorialReviewDesk({ role }) {
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-[#10283f]">Add Anchored Editorial Comment</h3>
             <form onSubmit={saveComment} className="mt-4 space-y-3">
-              <select
+              <Select
                 value={commentForm.section_name}
                 onChange={(e) => setCommentForm({ ...commentForm, section_name: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -530,7 +531,7 @@ export default function EditorialReviewDesk({ role }) {
                 {["Title", "Author credits", "Abstract", "Main article body", "References", "Declarations"].map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </select>
+              </Select>
               <textarea
                 rows={2}
                 placeholder="Quoted text (optional)"
@@ -565,7 +566,7 @@ export default function EditorialReviewDesk({ role }) {
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-[#10283f]">Assign Reviewer</h3>
             <form onSubmit={handleAssign} className="mt-4 space-y-3">
-              <select
+              <Select
                 required
                 value={assigneeId}
                 onChange={(e) => setAssigneeId(e.target.value)}
@@ -577,7 +578,7 @@ export default function EditorialReviewDesk({ role }) {
                     {u.full_name} ({u.role})
                   </option>
                 ))}
-              </select>
+              </Select>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowAssignModal(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">
                   Cancel

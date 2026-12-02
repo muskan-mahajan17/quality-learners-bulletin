@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { forgotPasswordApi, loginApi } from "../services/api";
 import { isAdminRole } from "../utils/rbac";
+import loginBg from "../assets/login-bg.jpg";
 
 const DEMO_ACCOUNTS = [
   ["System Administrator", "sysadmin"],
@@ -60,6 +61,15 @@ function Login() {
         sessionStorage.setItem("user", JSON.stringify(data.user));
       }
 
+      window.dispatchEvent(
+        new CustomEvent("ql:toast", {
+          detail: {
+            title: "Login Successful",
+            message: `Welcome back, ${data.user.full_name || data.user.username} (${data.user.role}).`,
+          },
+        })
+      );
+
       if (isAdminRole(data.user.role)) {
         navigate("/admin-dashboard", { replace: true });
       } else {
@@ -84,7 +94,15 @@ function Login() {
   };
 
   return (
-    <main className="ql-login">
+    <main
+      className="ql-login"
+      style={{
+        backgroundImage: `linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(232, 246, 245, 0.08) 100%), url(${loginBg})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+      }}
+    >
       <style>{`
         * { box-sizing: border-box; }
         .ql-login {
@@ -97,7 +115,7 @@ function Login() {
           position: relative;
           overflow: hidden;
           font-family: Inter, "Segoe UI", Arial, sans-serif;
-          background: linear-gradient(120deg, #e7f4f4 0%, #f4f7fa 50%, #e1edf5 100%);
+          background-color: #eef7f6;
         }
         .ql-container {
           width: 100%;
@@ -107,18 +125,21 @@ function Login() {
           grid-template-columns: 1fr 0.95fr;
           position: relative;
           z-index: 1;
-          background: rgba(255,255,255,.94);
-          border: 1px solid rgba(255,255,255,.9);
+          background: rgba(255, 255, 255, 0.96);
+          backdrop-filter: blur(12px);
+          border: 1px solid rgba(255, 255, 255, 0.88);
           border-radius: 25px;
           overflow: hidden;
-          box-shadow: 0 25px 75px rgba(25, 53, 75, .13);
+          box-shadow: 0 28px 80px rgba(16, 40, 63, 0.12);
         }
         .ql-brand-panel {
           padding: 55px 50px;
           display: flex;
           flex-direction: column;
           justify-content: center;
-          background: linear-gradient(145deg, #10283f, #145b65);
+          background:
+            radial-gradient(circle at 85% 15%, rgba(174, 229, 213, 0.16) 0%, transparent 45%),
+            linear-gradient(155deg, #0d2338 0%, #10384e 52%, #0e636a 100%);
           color: white;
         }
         .ql-brand { display: flex; align-items: center; gap: 13px; margin-bottom: 48px; }

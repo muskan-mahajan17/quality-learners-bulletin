@@ -6,6 +6,7 @@ import {
   resetUserPassword,
   getAllRoles,
 } from "../../services/api";
+import Select from "../../components/Select";
 
 function UserManagement({ users, setUsers, activePage }) {
   const [roles, setRoles] = useState([]);
@@ -209,7 +210,7 @@ function UserManagement({ users, setUsers, activePage }) {
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
           <h3 className="font-bold text-slate-800">Registered Accounts ({filteredUsers.length})</h3>
           <div className="flex flex-wrap gap-3">
-            <select
+            <Select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none"
@@ -218,7 +219,7 @@ function UserManagement({ users, setUsers, activePage }) {
               {roles.map((r) => (
                 <option key={r.id} value={r.role_name}>{r.role_name}</option>
               ))}
-            </select>
+            </Select>
             <input
               type="text"
               placeholder="Search users..."
@@ -338,17 +339,17 @@ function UserManagement({ users, setUsers, activePage }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Department *</label>
-                  <select
+                  <Select
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
                     {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Assigned Role *</label>
-                  <select
+                  <Select
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     required
@@ -356,18 +357,18 @@ function UserManagement({ users, setUsers, activePage }) {
                   >
                     <option value="">Select Role</option>
                     {roles.map((r) => <option key={r.id} value={r.role_name}>{r.role_name}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Account Status *</label>
-                  <select
+                  <Select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
-                  </select>
+                  </Select>
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Password * (min 8 chars)</label>
@@ -425,25 +426,25 @@ function UserManagement({ users, setUsers, activePage }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Role *</label>
-                  <select
+                  <Select
                     value={editUserObj.role}
                     onChange={(e) => setEditUserObj({ ...editUserObj, role: e.target.value })}
                     required
                     className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
                   >
                     {roles.map((r) => <option key={r.id} value={r.role_name}>{r.role_name}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
-                  <select
+                  <Select
                     value={editUserObj.status}
                     onChange={(e) => setEditUserObj({ ...editUserObj, status: e.target.value })}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
                   >
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">

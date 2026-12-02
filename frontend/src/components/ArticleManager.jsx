@@ -11,6 +11,7 @@ import {
 import ESignModal from "../components/ESignModal";
 import RichTextEditor from "../components/RichTextEditor";
 import SafeHtml from "../components/SafeHtml";
+import Select from "./Select";
 import { hasRole } from "../utils/rbac";
 import { stripHtmlText } from "../utils/htmlFormat";
 
@@ -334,7 +335,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none"
           />
-          <select
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
@@ -343,7 +344,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
             {["Draft", "Submitted", "Under Editorial Screening", "Under Technical Review", "Under Fact Checking", "Awaiting Editor-in-Chief Decision", "Revision Requested", "Resubmitted", "Accepted", "Rejected", "Deferred", "Assigned to Bulletin", "Published"].map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {loading ? (
@@ -579,7 +580,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin *</label>
-                  <select
+                  <Select
                     value={form.bulletin_id}
                     onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
                     required
@@ -591,18 +592,18 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                         {b.ref_code || `BLQ-${b.id}`} · {b.bulletin_title || b.theme} ({b.hasAcceptedInvite ? "Accepted Invitation" : b.hasOpenCall ? "Open Invitation" : b.status})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Category *</label>
-                  <select
+                  <Select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
                     {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="sm:col-span-2">

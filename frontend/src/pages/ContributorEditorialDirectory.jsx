@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createDirectoryMember, getDirectory, updateDirectoryMember } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 export default function ContributorEditorialDirectory({ role }) {
   const canManage = hasRole(role, "System Administrator", "Editorial Coordinator");
@@ -144,10 +145,10 @@ export default function ContributorEditorialDirectory({ role }) {
               <input placeholder="Organization" value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
               <input type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
               <input placeholder="Editorial Role" value={form.editorial_role} onChange={(e) => setForm({ ...form, editorial_role: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
-              </select>
+              </Select>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">Cancel</button>
                 <button type="submit" className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white">Save</button>

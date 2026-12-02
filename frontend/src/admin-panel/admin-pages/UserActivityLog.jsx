@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import Select from "../../components/Select";
 
 const activityRecords = [
   {
@@ -105,7 +106,7 @@ function UserActivityLog() {
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm outline-none focus:border-blue-500"
             />
 
-            <select
+            <Select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm outline-none"
@@ -115,7 +116,7 @@ function UserActivityLog() {
               <option value="Edited Article">Edited Article</option>
               <option value="Approved Article">Approved Article</option>
               <option value="Disabled User">Disabled User</option>
-            </select>
+            </Select>
           </div>
         </div>
 

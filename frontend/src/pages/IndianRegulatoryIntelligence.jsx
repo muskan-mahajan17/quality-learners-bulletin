@@ -9,6 +9,7 @@ import {
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 const authorities = ["DTAB", "DCC", "CDSCO", "Ministry of Health and Family Welfare", "Other"];
 const legalStatuses = ["Recommendation", "Draft Notification", "Final Notification", "Effective Requirement", "Withdrawn/Superseded"];
@@ -236,14 +237,14 @@ export default function IndianRegulatoryIntelligence({ role }) {
             <h3 className="text-lg font-bold text-[#10283f]">New Indian Regulatory Record</h3>
             <form onSubmit={handleCreate} className="mt-4 space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <select
+                <Select
                   value={form.bulletin_id}
                   onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   <option value="">Linked bulletin (optional)</option>
                   {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-                </select>
+                </Select>
                 <input
                   required
                   placeholder="Item title *"
@@ -251,20 +252,20 @@ export default function IndianRegulatoryIntelligence({ role }) {
                   onChange={(e) => setForm({ ...form, title_or_company: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
-                <select
+                <Select
                   value={form.agency_or_authority}
                   onChange={(e) => setForm({ ...form, agency_or_authority: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   {authorities.map((a) => <option key={a} value={a}>{a}</option>)}
-                </select>
-                <select
+                </Select>
+                <Select
                   value={form.legal_status}
                   onChange={(e) => setForm({ ...form, legal_status: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   {legalStatuses.map((l) => <option key={l} value={l}>{l}</option>)}
-                </select>
+                </Select>
                 <input
                   type="date"
                   value={form.event_date}

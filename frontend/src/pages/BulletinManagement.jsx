@@ -7,6 +7,7 @@ import {
   updateBulletinStatus,
 } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 const emptyForm = {
   ref_code: "",
@@ -191,7 +192,7 @@ export default function BulletinManagement({ role }) {
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none"
           />
-          <select
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
@@ -199,7 +200,7 @@ export default function BulletinManagement({ role }) {
             {statusOptions.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {loading ? (
@@ -430,13 +431,13 @@ export default function BulletinManagement({ role }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Month</label>
-                  <select
+                  <Select
                     value={form.pub_month}
                     onChange={(e) => setForm({ ...form, pub_month: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
                     {months.map((m) => <option key={m} value={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Year *</label>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getPublishedEditions } from "../services/api";
 import SafeHtml from "../components/SafeHtml";
+import Select from "../components/Select";
 
 export default function PublishedEditions() {
   const [editions, setEditions] = useState([]);
@@ -67,12 +68,12 @@ export default function PublishedEditions() {
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-4 py-2 text-sm outline-none"
         />
-        <select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+        <Select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
-        <select value={theme} onChange={(e) => setTheme(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+        </Select>
+        <Select value={theme} onChange={(e) => setTheme(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
           {themes.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
+        </Select>
       </div>
 
       {loading ? (

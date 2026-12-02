@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import Select from "../../components/Select";
 
 const loginRecords = [
   {
@@ -95,7 +96,7 @@ function LoginHistory() {
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm outline-none focus:border-blue-500"
             />
 
-            <select
+            <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm outline-none"
@@ -103,7 +104,7 @@ function LoginHistory() {
               <option value="All">All Status</option>
               <option value="Success">Success</option>
               <option value="Failed">Failed</option>
-            </select>
+            </Select>
           </div>
         </div>
 

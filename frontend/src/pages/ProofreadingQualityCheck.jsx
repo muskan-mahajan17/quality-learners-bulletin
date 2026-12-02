@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { acknowledgeWarning, getBulletins, getQualityChecks } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 export default function ProofreadingQualityCheck({ role, onNavigate }) {
   const canAck = hasRole(role, "Editorial Coordinator", "Graphics & Design Editor", "Final Publication Approver");
@@ -82,7 +83,7 @@ export default function ProofreadingQualityCheck({ role, onNavigate }) {
 
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <label className="text-xs font-bold text-slate-600">Select Bulletin:</label>
-        <select
+        <Select
           value={selectedId}
           onChange={(e) => {
             setSelectedId(e.target.value);
@@ -95,7 +96,7 @@ export default function ProofreadingQualityCheck({ role, onNavigate }) {
               {b.ref_code || `BLQ-${b.id}`} · {b.theme}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {quality && (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { callAction, createCall, getBulletins, getCalls, getDirectory } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 const categoriesList = [
   "Featured Technical Article",
@@ -300,7 +301,7 @@ export default function CallForArticles({ role, onNavigate }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin *</label>
-                  <select
+                  <Select
                     value={form.bulletin_id}
                     onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
                     required
@@ -310,7 +311,7 @@ export default function CallForArticles({ role, onNavigate }) {
                     {bulletins.map((b) => (
                       <option key={b.id} value={b.id}>{b.ref_code || `BLQ-${b.id}`} · {b.theme}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline *</label>

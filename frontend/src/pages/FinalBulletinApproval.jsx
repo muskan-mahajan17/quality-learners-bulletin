@@ -8,6 +8,7 @@ import {
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 export default function FinalBulletinApproval({ role, onNavigate }) {
   const isApprover = hasRole(role, "Final Publication Approver");
@@ -119,7 +120,7 @@ export default function FinalBulletinApproval({ role, onNavigate }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <select
+          <Select
             value={selectedId}
             onChange={(e) => {
               setSelectedId(e.target.value);
@@ -130,7 +131,7 @@ export default function FinalBulletinApproval({ role, onNavigate }) {
             {bulletins.map((b) => (
               <option key={b.id} value={b.id}>{b.ref_code || `BLQ-${b.id}`} · {b.theme}</option>
             ))}
-          </select>
+          </Select>
 
           {current && (
             <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
@@ -256,14 +257,14 @@ export default function FinalBulletinApproval({ role, onNavigate }) {
               <h3 className="mb-3 text-sm font-bold text-[#10283f]">Proof Comments</h3>
               {isApprover && (
                 <form onSubmit={handleAddComment} className="mb-3 space-y-2">
-                  <select
+                  <Select
                     value={commentSection}
                     onChange={(e) => setCommentSection(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                   >
                     <option value="Complete proof">Complete proof</option>
                     {(current.sections || []).map((s) => <option key={s.key} value={s.title}>{s.title}</option>)}
-                  </select>
+                  </Select>
                   <div className="flex gap-2">
                     <input
                       value={commentText}

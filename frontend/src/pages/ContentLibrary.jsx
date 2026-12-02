@@ -8,6 +8,7 @@ import {
   reviewContentRecord,
 } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 const contentTypes = [
   "Editor's Note",
@@ -238,7 +239,7 @@ export default function ContentLibrary({ role }) {
             <form onSubmit={handleAssignSubmit} className="mt-4 space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Target Bulletin *</label>
-                <select
+                <Select
                   required
                   value={assignForm.bulletin_id}
                   onChange={(e) => setAssignForm({ ...assignForm, bulletin_id: e.target.value })}
@@ -248,18 +249,18 @@ export default function ContentLibrary({ role }) {
                   {bulletins.map((b) => (
                     <option key={b.id} value={b.id}>{b.ref_code || `BLQ-${b.id}`} · {b.theme}</option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Target Section</label>
-                <select
+                <Select
                   value={assignForm.section_type}
                   onChange={(e) => setAssignForm({ ...assignForm, section_type: e.target.value })}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   <option value="Featured Articles">Featured Articles</option>
                   <option value="Member Contributions">Member Contributions</option>
-                </select>
+                </Select>
               </div>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setAssignModal(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">
@@ -280,21 +281,21 @@ export default function ContentLibrary({ role }) {
           <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-[#10283f]">New Structured Content Record</h3>
             <form onSubmit={handleCreateRecord} className="mt-4 space-y-3">
-              <select
+              <Select
                 value={form.bulletin_id}
                 onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
                 <option value="">Link to bulletin (optional)</option>
                 {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-              </select>
-              <select
+              </Select>
+              <Select
                 value={form.content_type}
                 onChange={(e) => setForm({ ...form, content_type: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
                 {contentTypes.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
-              </select>
+              </Select>
               <input
                 required
                 placeholder="Title *"

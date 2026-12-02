@@ -11,6 +11,7 @@ import {
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 const templates = [
   "Editorial Introduction",
@@ -257,7 +258,7 @@ export default function BulletinStudio({ role, onNavigate }) {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <select
+          <Select
             value={selectedId}
             onChange={(e) => {
               setSelectedId(e.target.value);
@@ -274,7 +275,7 @@ export default function BulletinStudio({ role, onNavigate }) {
                 {b.ref_code || `BLQ-${b.id}`} · {b.theme}
               </option>
             ))}
-          </select>
+          </Select>
 
           {currentBulletin && (
             <>
@@ -485,14 +486,14 @@ export default function BulletinStudio({ role, onNavigate }) {
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-600">Page Template</label>
-                    <select
+                    <Select
                       disabled={!canEdit}
                       value={activeSection.template}
                       onChange={(e) => updateActiveSection("template", e.target.value)}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
                     >
                       {templates.map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-600">Section Introduction</label>
@@ -557,13 +558,13 @@ export default function BulletinStudio({ role, onNavigate }) {
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-[#10283f]">Add Section</h3>
             <form onSubmit={addNewSection} className="mt-4 space-y-4">
-              <select
+              <Select
                 value={newSectionType}
                 onChange={(e) => setNewSectionType(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
                 {sectionTypes.map((st) => <option key={st} value={st}>{st}</option>)}
-              </select>
+              </Select>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowAddSec(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">
                   Cancel

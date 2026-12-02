@@ -8,6 +8,7 @@ import {
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
 import { hasRole } from "../utils/rbac";
+import Select from "../components/Select";
 
 export default function GlobalRegulatoryIntelligence({ role }) {
   const canCreate = hasRole(role, "Editorial Coordinator", "Section Editor", "Fact Checker");
@@ -221,14 +222,14 @@ export default function GlobalRegulatoryIntelligence({ role }) {
             <h3 className="text-lg font-bold text-[#10283f]">New FDA Case</h3>
             <form onSubmit={handleCreate} className="mt-4 space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <select
+                <Select
                   value={form.bulletin_id}
                   onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
                   className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   <option value="">Linked bulletin (optional)</option>
                   {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-                </select>
+                </Select>
                 <input
                   required
                   placeholder="Company name *"
