@@ -74,7 +74,6 @@ export default function Dashboard({ onNavigate, role, user }) {
   }, []);
 
   const canCreateBulletin = hasRole(role, "Editorial Coordinator");
-  const canSubmitArticle = hasRole(role, "Contributor / Author");
   const canOpenStudio = hasRole(role, "Editorial Coordinator", "Graphics & Design Editor");
 
   const metrics = [
@@ -98,9 +97,6 @@ export default function Dashboard({ onNavigate, role, user }) {
     <div className="space-y-6 pb-8">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
-            Signed in as {user?.fullName || user?.username} · {role}
-          </p>
           <h1 className="text-3xl font-bold tracking-tight text-[#10283f]">
             Executive Dashboard
           </h1>
@@ -110,15 +106,6 @@ export default function Dashboard({ onNavigate, role, user }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!canSubmitArticle}
-            title={canSubmitArticle ? "Draft or submit an article" : "Only Contributor / Author can submit articles"}
-            onClick={() => onNavigate("Article Submissions")}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#10283f] shadow-sm hover:border-[#087f83] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            + Submit Article
-          </button>
           <button
             type="button"
             disabled={!canCreateBulletin}

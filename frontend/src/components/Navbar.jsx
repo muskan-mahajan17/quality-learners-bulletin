@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { changePasswordApi, logoutApi } from "../services/api";
-import { clearAuthSession, isAdminRole } from "../utils/rbac";
+import { clearAuthSession, formatRoleList, isAdminRole } from "../utils/rbac";
 
 const searchPages = [
   "Executive Dashboard",
@@ -23,7 +23,6 @@ const searchPages = [
   "Contributor & Editorial Directory",
   "Analytics & Reports",
   "Notifications",
-  "Settings & Data Management",
 ];
 
 function NavbarIcon({ name, className = "h-[18px] w-[18px]" }) {
@@ -200,7 +199,7 @@ function Navbar({
           )}
         </button>
 
-        {isAdminRole(user?.role) && (
+        {isAdminRole(user) && (
           <button
             type="button"
             onClick={() => navigate("/admin-dashboard")}
@@ -215,9 +214,11 @@ function Navbar({
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#087f83] text-xs font-bold text-white">
             {(user?.fullName || user?.username || "U").charAt(0).toUpperCase()}
           </div>
-          <div className="leading-tight">
-            <p className="text-xs font-bold text-[#10283f]">{user?.fullName || user?.username}</p>
-            <p className="text-[10px] font-semibold text-[#087f83]">{user?.role}</p>
+          <div className="max-w-[230px] leading-tight">
+            <p className="truncate text-xs font-bold text-[#10283f]">{user?.fullName || user?.username}</p>
+            <p className="truncate text-[10px] font-semibold text-[#087f83]" title={formatRoleList(user)}>
+              {formatRoleList(user)}
+            </p>
           </div>
         </div>
 

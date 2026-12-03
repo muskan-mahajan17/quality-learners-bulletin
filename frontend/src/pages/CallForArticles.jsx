@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { callAction, createCall, getBulletins, getCalls, getDirectory } from "../services/api";
+import { callAction, createCall, getBulletins, getCalls, getStaffUsers } from "../services/api";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
+import DateInput, { getTodayDateString } from "../components/DateInput";
 
 const categoriesList = [
   "Featured Technical Article",
@@ -20,7 +21,7 @@ export default function CallForArticles({ role, onNavigate }) {
   const isAuthor = hasRole(role, "Contributor / Author");
   const [calls, setCalls] = useState([]);
   const [bulletins, setBulletins] = useState([]);
-  const [members, setMembers] = useState([]);
+  const [authors, setAuthors] = useState([]);
   const [selectedCall, setSelectedCall] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [toast, setToast] = useState("");
@@ -38,11 +39,22 @@ export default function CallForArticles({ role, onNavigate }) {
 
   const loadData = async () => {
     try {
-      const [cRes, bRes, dRes] = await Promise.all([getCalls(), getBulletins(), getDirectory()]);
+      const [cRes, bRes, sRes] = await Promise.all([
+        getCalls().catch(() => ({ calls: [] })),
+        getBulletins().catch(() => ({ bulletins: [] })),
+        getStaffUsers().catch(() => ({ users: [] })),
+      ]);
       setCalls(cRes.calls || []);
       const openBs = (bRes.bulletins || []).filter((b) => !["Published", "Archived"].includes(b.status));
       setBulletins(openBs);
-      setMembers(dRes.members || []);
+      const authorUsers = (sRes.users || [])
+        .filter((u) => String(u.status || "").toLowerCase() === "active" && hasRole(u, "Contributor / Author"))
+        .map((u) => ({
+          id: u.id,
+          full_name: String(u.full_name || "").trim(),
+        }))
+        .filter((u) => u.full_name);
+      setAuthors(authorUsers);
       if (!form.bulletin_id && openBs[0]) {
         setForm((p) => ({
           ...p,
@@ -59,6 +71,12 @@ export default function CallForArticles({ role, onNavigate }) {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (showCreate) {
+      loadData();
+    }
+  }, [showCreate]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -315,12 +333,12 @@ export default function CallForArticles({ role, onNavigate }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={form.deadline}
+                    min={getTodayDateString()}
                     onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                    placeholder="Select deadline"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -358,18 +376,41 @@ export default function CallForArticles({ role, onNavigate }) {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Target Contributors</label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">Target Contributors</label>
+                    {authors.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            targets:
+                              prev.targets.length === authors.length
+                                ? []
+                                : authors.map((a) => a.full_name),
+                          }))
+                        }
+                        className="text-[11px] font-semibold text-[#087f83] hover:underline"
+                      >
+                        {form.targets.length === authors.length ? "Clear all" : "Select All"}
+                      </button>
+                    )}
+                  </div>
                   <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2.5">
-                    {members.map((m) => (
-                      <label key={m.id} className="flex items-center gap-2 text-xs">
-                        <input
-                          type="checkbox"
-                          checked={form.targets.includes(m.full_name)}
-                          onChange={() => toggleArr("targets", m.full_name)}
-                        />
-                        {m.full_name}
-                      </label>
-                    ))}
+                    {authors.length === 0 ? (
+                      <p className="text-xs text-slate-400">No active users with Contributor / Author role found.</p>
+                    ) : (
+                      authors.map((a) => (
+                        <label key={a.id} className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={form.targets.includes(a.full_name)}
+                            onChange={() => toggleArr("targets", a.full_name)}
+                          />
+                          {a.full_name}
+                        </label>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { normalizeRole, getAllowedModules } = require("../utils/rbac");
+const { normalizeRoles, hasAnyRole, getAllowedModules } = require("../utils/rbac");
 
 const verifyToken = async (req, res, next) => {
   try {
@@ -23,7 +23,8 @@ const verifyToken = async (req, res, next) => {
       });
     }
 
-    const canonicalRole = normalizeRole(user.role);
+    const roles = normalizeRoles(user.roles?.length ? user.roles : user.role);
+    const canonicalRole = roles[0] || "";
 
     req.user = {
       ...decoded,
@@ -35,7 +36,9 @@ const verifyToken = async (req, res, next) => {
       role: canonicalRole,
       rawRole: user.role,
       canonicalRole,
-      allowedModules: getAllowedModules(canonicalRole),
+      roles,
+      allowedModules: getAllowedModules(roles),
+      hasRole: (...allowed) => hasAnyRole(roles, ...allowed),
     };
 
     next();
@@ -48,7 +51,7 @@ const verifyToken = async (req, res, next) => {
 };
 
 const authorizeRoles = (...allowedRoles) => {
-  const normalizedAllowed = allowedRoles.flat().map(normalizeRole);
+  const normalizedAllowed = normalizeRoles(allowedRoles.flat());
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({
@@ -56,7 +59,7 @@ const authorizeRoles = (...allowedRoles) => {
         message: "Authentication required.",
       });
     }
-    if (!normalizedAllowed.includes(req.user.canonicalRole)) {
+    if (!hasAnyRole(req.user, ...normalizedAllowed)) {
       return res.status(403).json({
         success: false,
         message: `Access denied. Required role: ${normalizedAllowed.join(" or ")}.`,

@@ -630,3 +630,155 @@ select option:checked {
   background: #0f3b43;
   color: #5eead4;
 }
+
+/* Executive Calendar Date Picker (.ql-date-*) */
+.ql-date-popover {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid #d5e2ea;
+  border-radius: 1rem;
+  padding: 0.85rem;
+  box-shadow: 0 22px 48px -12px rgba(16, 40, 63, 0.25), 0 4px 12px rgba(16, 40, 63, 0.06);
+  animation: qlDropdownIn 0.15s ease-out;
+}
+
+.ql-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.ql-date-nav {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.55rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fbfc;
+  color: #10283f;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ql-date-nav:not(:disabled):hover {
+  border-color: #087f83;
+  background: #e6f6f5;
+  color: #087f83;
+}
+
+.ql-date-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ql-date-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 0.35rem;
+}
+
+.ql-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.ql-date-day {
+  height: 34px;
+  border-radius: 0.55rem;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #10283f;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.ql-date-day:not(:disabled):hover {
+  background: #e8f7f6;
+  color: #065f63;
+}
+
+.ql-date-day--today {
+  border-color: #087f83;
+  color: #087f83;
+  font-weight: 700;
+}
+
+.ql-date-day--selected {
+  background: #087f83 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(8, 127, 131, 0.28);
+}
+
+.ql-date-day:disabled {
+  color: #cbd5e1;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.ql-date-footer {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #edf2f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:root.dark .ql-date-popover {
+  background: rgba(15, 29, 45, 0.98);
+  border-color: #2b435e;
+  box-shadow: 0 22px 48px -12px rgba(2, 8, 18, 0.72);
+}
+
+:root.dark .ql-date-header span {
+  color: #e8f1f8;
+}
+
+:root.dark .ql-date-nav {
+  background: #132539;
+  border-color: #2b435e;
+  color: #e8f1f8;
+}
+
+:root.dark .ql-date-nav:not(:disabled):hover {
+  border-color: #2dd4bf;
+  background: #113c43;
+  color: #5eead4;
+}
+
+:root.dark .ql-date-day {
+  color: #e2edf6;
+}
+
+:root.dark .ql-date-day:not(:disabled):hover {
+  background: #173046;
+  color: #5eead4;
+}
+
+:root.dark .ql-date-day--today {
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+:root.dark .ql-date-day:disabled {
+  color: #3a516a;
+}
+
+:root.dark .ql-date-footer {
+  border-top-color: #22384f;
+}

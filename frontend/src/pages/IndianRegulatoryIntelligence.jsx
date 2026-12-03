@@ -10,6 +10,7 @@ import {
 import ESignModal from "../components/ESignModal";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
+import DateInput, { getTodayDateString } from "../components/DateInput";
 
 const authorities = ["DTAB", "DCC", "CDSCO", "Ministry of Health and Family Welfare", "Other"];
 const legalStatuses = ["Recommendation", "Draft Notification", "Final Notification", "Effective Requirement", "Withdrawn/Superseded"];
@@ -233,59 +234,83 @@ export default function IndianRegulatoryIntelligence({ role }) {
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#10283f]">New Indian Regulatory Record</h3>
-            <form onSubmit={handleCreate} className="mt-4 space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Select
-                  value={form.bulletin_id}
-                  onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Linked bulletin (optional)</option>
-                  {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-                </Select>
-                <input
-                  required
-                  placeholder="Item title *"
-                  value={form.title_or_company}
-                  onChange={(e) => setForm({ ...form, title_or_company: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <Select
-                  value={form.agency_or_authority}
-                  onChange={(e) => setForm({ ...form, agency_or_authority: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                >
-                  {authorities.map((a) => <option key={a} value={a}>{a}</option>)}
-                </Select>
-                <Select
-                  value={form.legal_status}
-                  onChange={(e) => setForm({ ...form, legal_status: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                >
-                  {legalStatuses.map((l) => <option key={l} value={l}>{l}</option>)}
-                </Select>
-                <input
-                  type="date"
-                  value={form.event_date}
-                  onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  placeholder="Source reference *"
-                  value={form.source_ref}
-                  onChange={(e) => setForm({ ...form, source_ref: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <textarea
-                  rows={4}
-                  required
-                  placeholder="Decision or recommendation *"
-                  value={form.summary_observations}
-                  onChange={(e) => setForm({ ...form, summary_observations: e.target.value })}
-                  className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-bold text-[#10283f]">New Indian Regulatory Record</h3>
+              <button type="button" onClick={() => setShowCreate(false)} className="text-xl text-slate-400">×</button>
+            </div>
+            <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin</label>
+                  <Select
+                    value={form.bulletin_id}
+                    onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">Linked bulletin (optional)</option>
+                    {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Item Title *</label>
+                  <input
+                    required
+                    placeholder="Enter item title"
+                    value={form.title_or_company}
+                    onChange={(e) => setForm({ ...form, title_or_company: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Authority / Agency *</label>
+                  <Select
+                    value={form.agency_or_authority}
+                    onChange={(e) => setForm({ ...form, agency_or_authority: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {authorities.map((a) => <option key={a} value={a}>{a}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Legal Status *</label>
+                  <Select
+                    value={form.legal_status}
+                    onChange={(e) => setForm({ ...form, legal_status: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {legalStatuses.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Event Date</label>
+                  <DateInput
+                    value={form.event_date}
+                    min={getTodayDateString()}
+                    onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                    placeholder="Select event date (optional)"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Source Reference</label>
+                  <input
+                    placeholder="e.g. Gazette notification or BLQ §8.1"
+                    value={form.source_ref}
+                    onChange={(e) => setForm({ ...form, source_ref: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Decision or Recommendation *</label>
+                  <textarea
+                    rows={4}
+                    required
+                    placeholder="Describe regulatory decision or recommendation..."
+                    value={form.summary_observations}
+                    onChange={(e) => setForm({ ...form, summary_observations: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">

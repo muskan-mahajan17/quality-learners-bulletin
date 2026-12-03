@@ -1,7 +1,8 @@
-import { MODULE_ACCESS } from "../utils/rbac";
+import { formatRoleList, MODULE_ACCESS } from "../utils/rbac";
 
 export default function AccessDenied({ moduleName, role, onBack }) {
   const allowed = MODULE_ACCESS[moduleName] || [];
+  const roleDisplay = formatRoleList(role) || "Unknown";
 
   return (
     <div className="mx-auto max-w-2xl py-12">
@@ -15,7 +16,7 @@ export default function AccessDenied({ moduleName, role, onBack }) {
 
         <div className="space-y-4 p-6">
           <p className="text-sm text-slate-700">
-            Your current role (<strong className="text-[#087f83]">{role || "Unknown"}</strong>) does
+            Your assigned role(s) (<strong className="text-[#087f83]">{roleDisplay}</strong>) do
             not have permission to open <strong>{moduleName}</strong>.
           </p>
 

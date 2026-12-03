@@ -63,17 +63,28 @@ const getDashboardStats = async (req, res) => {
       ),
     ]);
 
-    const filteredRecent =
-      role === "Contributor / Author"
+    const hasStaffView = req.user.hasRole(
+      "System Administrator",
+      "Editorial Coordinator",
+      "Section Editor",
+      "Technical Reviewer",
+      "Fact Checker",
+      "Editor-in-Chief",
+      "Graphics & Design Editor",
+      "Final Publication Approver"
+    );
+
+    const filteredRecent = hasStaffView
+      ? recentArticles
+      : req.user.hasRole("Contributor / Author")
         ? recentArticles.filter((a) => a.owner_user_id === req.user.id)
-        : role === "Reader"
-        ? recentArticles.filter((a) => a.status === "Published")
-        : recentArticles;
+        : recentArticles.filter((a) => a.status === "Published");
 
     return res.status(200).json({
       success: true,
       dashboard: {
         role,
+        roles: req.user.roles,
         totalUsers: Number(userStats[0]?.totalUsers || 0),
         activeUsers: Number(userStats[0]?.activeUsers || 0),
         inactiveUsers: Number(userStats[0]?.inactiveUsers || 0),

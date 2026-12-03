@@ -30,7 +30,7 @@ const getAllCalls = async (req, res) => {
        ORDER BY c.id DESC`
     );
     const hydrated = rows.map(hydrateCall);
-    if (req.user.canonicalRole === "Contributor / Author") {
+    if (!req.user.hasRole("Editorial Coordinator")) {
       return res.status(200).json({
         success: true,
         calls: hydrated.filter((c) => c.status !== "Draft"),
@@ -47,6 +47,11 @@ const createCall = async (req, res) => {
     const { bulletin_id, theme, topics, guidelines, word_count, reference_req, deadline, coordinator, categories, targets } = req.body;
     if (!bulletin_id || !theme || !guidelines || !deadline) {
       return res.status(400).json({ success: false, message: "Bulletin, theme, guidelines, and deadline are required." });
+    }
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    if (String(deadline).slice(0, 10) < todayStr) {
+      return res.status(400).json({ success: false, message: "Submission deadline cannot be in the past. Select today or a future date." });
     }
     const [cntRows] = await pool.execute("SELECT COUNT(*) AS cnt FROM calls_for_articles");
     const refCode = `CFA-${String(Number(cntRows[0].cnt) + 1).padStart(3, "0")}`;
@@ -97,6 +102,15 @@ const updateCall = async (req, res) => {
     if (existing.status === "Closed") return res.status(400).json({ success: false, message: "Closed invitations cannot be edited." });
 
     const { bulletin_id, theme, topics, guidelines, word_count, reference_req, deadline, coordinator, categories, targets } = req.body;
+    if (deadline) {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const existingDeadline = existing.deadline ? String(existing.deadline).slice(0, 10) : "";
+      const nextDeadline = String(deadline).slice(0, 10);
+      if (nextDeadline !== existingDeadline && nextDeadline < todayStr) {
+        return res.status(400).json({ success: false, message: "Submission deadline cannot be in the past. Select today or a future date." });
+      }
+    }
     const history = [...existing.history, { message: "Invitation updated", by: req.user.fullName, at: new Date().toISOString() }];
 
     await pool.execute(
@@ -144,7 +158,7 @@ const callAction = async (req, res) => {
     const call = hydrateCall(rows[0]);
 
     if (["accept", "decline"].includes(action)) {
-      if (req.user.canonicalRole !== "Contributor / Author") {
+      if (!req.user.hasRole("Contributor / Author")) {
         return res.status(403).json({ success: false, message: "Only Contributors / Authors can respond to invitations." });
       }
       if (call.status !== "Open") {
@@ -179,7 +193,7 @@ const callAction = async (req, res) => {
       return res.status(200).json({ success: true, message: `Invitation ${action}ed.`, call: hydrateCall(updated[0]) });
     }
 
-    if (req.user.canonicalRole !== "Editorial Coordinator") {
+    if (!req.user.hasRole("Editorial Coordinator")) {
       return res.status(403).json({ success: false, message: "Only Editorial Coordinator can manage invitations." });
     }
 

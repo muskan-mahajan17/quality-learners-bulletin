@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
 import { logoutApi } from "../../services/api";
-import { clearAuthSession, getLoggedInUser } from "../../utils/rbac";
+import { clearAuthSession, formatRoleList, getLoggedInUser } from "../../utils/rbac";
 
 function AdminNavbar() {
   const navigate = useNavigate();
@@ -43,6 +43,14 @@ function AdminNavbar() {
         </button>
 
         <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+        >
+          Workspace →
+        </button>
+
+        <button
           onClick={handleRefresh}
           title="Refresh Dashboard"
           className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
@@ -54,9 +62,11 @@ function AdminNavbar() {
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-100 text-xs font-bold text-cyan-800">
             {(user?.fullName || "A").charAt(0).toUpperCase()}
           </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-800">{user?.fullName || "Administrator"}</p>
-            <p className="text-[11px] text-slate-500">{user?.role}</p>
+          <div className="max-w-[220px]">
+            <p className="truncate text-xs font-semibold text-slate-800">{user?.fullName || "Administrator"}</p>
+            <p className="truncate text-[11px] text-slate-500" title={formatRoleList(user)}>
+              {formatRoleList(user)}
+            </p>
           </div>
         </div>
 

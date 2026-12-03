@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 const menuItems = [
   { title: "Dashboard", icon: "⌂", key: "dashboard" },
@@ -21,14 +20,12 @@ const menuItems = [
     children: [
       { title: "E-Signature Audit Log", key: "esign-logs" },
       { title: "User Activity Log", key: "user-activity-log" },
-      { title: "System Settings & Backup", key: "system-settings" },
     ],
   },
 ];
 
 function AdminSidebar({ activePage, setActivePage }) {
   const [userMenuOpen, setUserMenuOpen] = useState(true);
-  const navigate = useNavigate();
 
   return (
     <aside className="flex h-screen w-72 shrink-0 flex-col bg-slate-950 text-white">
@@ -90,16 +87,6 @@ function AdminSidebar({ activePage, setActivePage }) {
             )}
           </div>
         ))}
-
-        <div className="pt-4">
-          <button
-            onClick={() => navigate("/")}
-            className="flex w-full items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-cyan-300 hover:bg-slate-800"
-          >
-            <span>↗</span>
-            Open Main Workspace
-          </button>
-        </div>
       </nav>
 
       <div className="border-t border-slate-800 p-4">

@@ -278,46 +278,65 @@ export default function ContentLibrary({ role }) {
       {/* Create Structured Record Modal */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#10283f]">New Structured Content Record</h3>
-            <form onSubmit={handleCreateRecord} className="mt-4 space-y-3">
-              <Select
-                value={form.bulletin_id}
-                onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              >
-                <option value="">Link to bulletin (optional)</option>
-                {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-              </Select>
-              <Select
-                value={form.content_type}
-                onChange={(e) => setForm({ ...form, content_type: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              >
-                {contentTypes.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
-              </Select>
-              <input
-                required
-                placeholder="Title *"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="Source information"
-                value={form.source_info}
-                onChange={(e) => setForm({ ...form, source_info: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <textarea
-                rows={4}
-                required
-                placeholder="Content body *"
-                value={form.body}
-                onChange={(e) => setForm({ ...form, body: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <div className="flex justify-end gap-2">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-bold text-[#10283f]">New Structured Content Record</h3>
+              <button type="button" onClick={() => setShowCreate(false)} className="text-xl text-slate-400">×</button>
+            </div>
+            <form onSubmit={handleCreateRecord} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin</label>
+                <Select
+                  value={form.bulletin_id}
+                  onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="">Link to bulletin (optional)</option>
+                  {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Content Type *</label>
+                <Select
+                  value={form.content_type}
+                  onChange={(e) => setForm({ ...form, content_type: e.target.value })}
+                  required
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {contentTypes.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Record Title *</label>
+                <input
+                  required
+                  placeholder="Enter structured content title"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Source / Reference Information</label>
+                <input
+                  placeholder="e.g. BLQ-005 §1 or reference citation"
+                  value={form.source_info}
+                  onChange={(e) => setForm({ ...form, source_info: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Content Body *</label>
+                <textarea
+                  rows={4}
+                  required
+                  placeholder="Write content body..."
+                  value={form.body}
+                  onChange={(e) => setForm({ ...form, body: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">
                   Cancel
                 </button>

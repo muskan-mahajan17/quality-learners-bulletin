@@ -9,6 +9,7 @@ import {
 import ESignModal from "../components/ESignModal";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
+import DateInput, { getTodayDateString } from "../components/DateInput";
 
 export default function GlobalRegulatoryIntelligence({ role }) {
   const canCreate = hasRole(role, "Editorial Coordinator", "Section Editor", "Fact Checker");
@@ -218,59 +219,83 @@ export default function GlobalRegulatoryIntelligence({ role }) {
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#10283f]">New FDA Case</h3>
-            <form onSubmit={handleCreate} className="mt-4 space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Select
-                  value={form.bulletin_id}
-                  onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Linked bulletin (optional)</option>
-                  {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-                </Select>
-                <input
-                  required
-                  placeholder="Company name *"
-                  value={form.title_or_company}
-                  onChange={(e) => setForm({ ...form, title_or_company: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  required
-                  placeholder="MARCS-CMS number *"
-                  value={form.marcs_cms}
-                  onChange={(e) => setForm({ ...form, marcs_cms: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  type="date"
-                  value={form.event_date}
-                  onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  placeholder="Regulation / Theme"
-                  value={form.regulation_theme}
-                  onChange={(e) => setForm({ ...form, regulation_theme: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  type="url"
-                  placeholder="Source document URL (https://...)"
-                  value={form.source_url}
-                  onChange={(e) => setForm({ ...form, source_url: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <textarea
-                  rows={4}
-                  required
-                  placeholder="Key observations from warning letter *"
-                  value={form.summary_observations}
-                  onChange={(e) => setForm({ ...form, summary_observations: e.target.value })}
-                  className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-bold text-[#10283f]">New FDA Case</h3>
+              <button type="button" onClick={() => setShowCreate(false)} className="text-xl text-slate-400">×</button>
+            </div>
+            <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin</label>
+                  <Select
+                    value={form.bulletin_id}
+                    onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">Linked bulletin (optional)</option>
+                    {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Company Name *</label>
+                  <input
+                    required
+                    placeholder="Enter company name"
+                    value={form.title_or_company}
+                    onChange={(e) => setForm({ ...form, title_or_company: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">MARCS-CMS Number *</label>
+                  <input
+                    required
+                    placeholder="Enter MARCS-CMS number"
+                    value={form.marcs_cms}
+                    onChange={(e) => setForm({ ...form, marcs_cms: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Event Date</label>
+                  <DateInput
+                    value={form.event_date}
+                    min={getTodayDateString()}
+                    onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                    placeholder="Select event date (optional)"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Regulation / Theme</label>
+                  <input
+                    placeholder="e.g. Laboratory investigations"
+                    value={form.regulation_theme}
+                    onChange={(e) => setForm({ ...form, regulation_theme: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Source Document URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://..."
+                    value={form.source_url}
+                    onChange={(e) => setForm({ ...form, source_url: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Observations from Warning Letter *</label>
+                  <textarea
+                    rows={4}
+                    required
+                    placeholder="Summarize key warning letter observations..."
+                    value={form.summary_observations}
+                    onChange={(e) => setForm({ ...form, summary_observations: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">

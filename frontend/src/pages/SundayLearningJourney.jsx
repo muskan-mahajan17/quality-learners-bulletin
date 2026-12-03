@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createSession, getBulletins, getDirectory, getSessions, reviewSession } from "../services/api";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
+import DateInput, { getTodayDateString } from "../components/DateInput";
 
 export default function SundayLearningJourney({ role }) {
   const canCreate = hasRole(role, "Editorial Coordinator", "Section Editor");
@@ -171,68 +172,95 @@ export default function SundayLearningJourney({ role }) {
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#10283f]">New Sunday Learning Journey Session</h3>
-            <form onSubmit={handleCreate} className="mt-4 space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Select
-                  value={form.bulletin_id}
-                  onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Linked bulletin (optional)</option>
-                  {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
-                </Select>
-                <Select
-                  onChange={(e) => {
-                    const m = directory.find((d) => String(d.id) === e.target.value);
-                    if (m) setForm((p) => ({ ...p, speaker_name: m.full_name, designation: m.designation || "", organization: m.organization || "" }));
-                  }}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Pick speaker from directory</option>
-                  {directory.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                </Select>
-                <input
-                  required
-                  placeholder="Session title *"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  required
-                  placeholder="Speaker name *"
-                  value={form.speaker_name}
-                  onChange={(e) => setForm({ ...form, speaker_name: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  type="date"
-                  value={form.session_date}
-                  onChange={(e) => setForm({ ...form, session_date: e.target.value })}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <textarea
-                  rows={4}
-                  required
-                  placeholder="Session summary *"
-                  value={form.summary}
-                  onChange={(e) => setForm({ ...form, summary: e.target.value })}
-                  className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <textarea
-                  rows={2}
-                  placeholder="Key learnings"
-                  value={form.learnings}
-                  onChange={(e) => setForm({ ...form, learnings: e.target.value })}
-                  className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  placeholder="Supporting references"
-                  value={form.source_info}
-                  onChange={(e) => setForm({ ...form, source_info: e.target.value })}
-                  className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-lg font-bold text-[#10283f]">New Sunday Learning Journey Session</h3>
+              <button type="button" onClick={() => setShowCreate(false)} className="text-xl text-slate-400">×</button>
+            </div>
+            <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Bulletin</label>
+                  <Select
+                    value={form.bulletin_id}
+                    onChange={(e) => setForm({ ...form, bulletin_id: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">Linked bulletin (optional)</option>
+                    {bulletins.map((b) => <option key={b.id} value={b.id}>{b.ref_code} · {b.theme}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Pick Speaker from Directory</label>
+                  <Select
+                    onChange={(e) => {
+                      const m = directory.find((d) => String(d.id) === e.target.value);
+                      if (m) setForm((p) => ({ ...p, speaker_name: m.full_name, designation: m.designation || "", organization: m.organization || "" }));
+                    }}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">Select speaker (optional)</option>
+                    {directory.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+                  </Select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Session Title *</label>
+                  <input
+                    required
+                    placeholder="Enter session title"
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Speaker Name *</label>
+                  <input
+                    required
+                    placeholder="Enter speaker name"
+                    value={form.speaker_name}
+                    onChange={(e) => setForm({ ...form, speaker_name: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Session Date</label>
+                  <DateInput
+                    value={form.session_date}
+                    min={getTodayDateString()}
+                    onChange={(e) => setForm({ ...form, session_date: e.target.value })}
+                    placeholder="Select session date (optional)"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Session Summary *</label>
+                  <textarea
+                    rows={4}
+                    required
+                    placeholder="Write session summary..."
+                    value={form.summary}
+                    onChange={(e) => setForm({ ...form, summary: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Learnings</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Enter key takeaways (optional)"
+                    value={form.learnings}
+                    onChange={(e) => setForm({ ...form, learnings: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Supporting References</label>
+                  <input
+                    placeholder="Enter supporting references or source citation"
+                    value={form.source_info}
+                    onChange={(e) => setForm({ ...form, source_info: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">

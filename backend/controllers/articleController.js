@@ -107,9 +107,19 @@ async function hydrateArticles(rows) {
   }));
 }
 
+const STAFF_VISIBILITY_ROLES = [
+  "System Administrator",
+  "Editorial Coordinator",
+  "Section Editor",
+  "Technical Reviewer",
+  "Fact Checker",
+  "Editor-in-Chief",
+  "Graphics & Design Editor",
+  "Final Publication Approver",
+];
+
 const getAllArticles = async (req, res) => {
   try {
-    const role = req.user.canonicalRole;
     let query = `
       SELECT a.*, b.ref_code AS bulletin_ref, b.bulletin_title
       FROM articles a
@@ -117,11 +127,13 @@ const getAllArticles = async (req, res) => {
     `;
     const params = [];
 
-    if (role === "Contributor / Author") {
-      query += " WHERE a.owner_user_id = ? OR a.author_email = ?";
-      params.push(req.user.id, req.user.email);
-    } else if (role === "Reader") {
-      query += " WHERE a.status = 'Published'";
+    if (!req.user.hasRole(...STAFF_VISIBILITY_ROLES)) {
+      if (req.user.hasRole("Contributor / Author")) {
+        query += " WHERE a.owner_user_id = ? OR a.author_email = ?";
+        params.push(req.user.id, req.user.email);
+      } else {
+        query += " WHERE a.status = 'Published'";
+      }
     }
 
     query += " ORDER BY a.updated_at DESC, a.id DESC";
@@ -152,15 +164,14 @@ const getArticleById = async (req, res) => {
     if (!rows.length) return res.status(404).json({ success: false, message: "Article not found." });
 
     const article = rows[0];
-    if (
-      req.user.canonicalRole === "Contributor / Author" &&
-      article.owner_user_id !== req.user.id &&
-      article.author_email !== req.user.email
-    ) {
-      return res.status(403).json({ success: false, message: "You are not authorized to view this article." });
-    }
-    if (req.user.canonicalRole === "Reader" && article.status !== "Published") {
-      return res.status(403).json({ success: false, message: "Readers can only view published articles." });
+    if (!req.user.hasRole(...STAFF_VISIBILITY_ROLES)) {
+      if (req.user.hasRole("Contributor / Author")) {
+        if (article.owner_user_id !== req.user.id && article.author_email !== req.user.email) {
+          return res.status(403).json({ success: false, message: "You are not authorized to view this article." });
+        }
+      } else if (article.status !== "Published") {
+        return res.status(403).json({ success: false, message: "Readers can only view published articles." });
+      }
     }
 
     const [hydrated] = await hydrateArticles([article]);
@@ -593,11 +604,12 @@ const updateChecklist = async (req, res) => {
     if (!rows.length) return res.status(404).json({ success: false, message: "Article not found." });
     const article = rows[0];
     const rule = STAGE_RULES[article.status];
-    if (!rule || !rule.roles.includes(req.user.canonicalRole)) {
+    if (!rule || !req.user.hasRole(...rule.roles)) {
       return res.status(403).json({ success: false, message: "Your role cannot edit the checklist at this stage." });
     }
 
-    const allowedIndexes = ROLE_ALLOWED_CHECKS[req.user.canonicalRole] || [];
+    const userRoles = req.user.roles?.length ? req.user.roles : [req.user.canonicalRole];
+    const allowedIndexes = [...new Set(userRoles.flatMap((r) => ROLE_ALLOWED_CHECKS[r] || []))];
     const currentChecks = parseJson(article.review_checks_json, {
       version: article.current_version || 1,
       values: [false, false, false, false, false],
@@ -638,10 +650,11 @@ const addEditorialComment = async (req, res) => {
     if (!rows.length) return res.status(404).json({ success: false, message: "Article not found." });
     const article = rows[0];
 
+    const roleLabel = (req.user.roles?.length ? req.user.roles.join(", ") : req.user.canonicalRole);
     await pool.execute(
       `INSERT INTO editorial_comments (article_id, version_number, section_name, quoted_text, comment_text, author_user_id, author_name, author_role)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, article.current_version || 1, section_name || "Main article body", quoted_text || null, comment_text.trim(), req.user.id, req.user.fullName, req.user.canonicalRole]
+      [id, article.current_version || 1, section_name || "Main article body", quoted_text || null, comment_text.trim(), req.user.id, req.user.fullName, roleLabel]
     );
 
     const history = [
@@ -731,11 +744,12 @@ const transitionArticle = async (req, res) => {
     }
     const article = rows[0];
     const rule = STAGE_RULES[article.status];
-    if (!rule || !rule.roles.includes(req.user.canonicalRole)) {
+    if (!rule || !req.user.hasRole(...rule.roles)) {
       await conn.rollback();
+      const assignedLabel = req.user.roles?.join(", ") || req.user.canonicalRole;
       return res.status(403).json({
         success: false,
-        message: `Your role (${req.user.canonicalRole}) cannot perform transitions at stage "${article.status}".`,
+        message: `Your role(s) (${assignedLabel}) cannot perform transitions at stage "${article.status}".`,
       });
     }
 
@@ -780,7 +794,7 @@ const transitionArticle = async (req, res) => {
       notifyRole = rule.backRole;
       actionCode = "RETURN_PREVIOUS_STAGE";
     } else if (action === "eic_decision") {
-      if (req.user.canonicalRole !== "Editor-in-Chief" || article.status !== "Awaiting Editor-in-Chief Decision") {
+      if (!req.user.hasRole("Editor-in-Chief") || article.status !== "Awaiting Editor-in-Chief Decision") {
         await conn.rollback();
         return res.status(403).json({ success: false, message: "Only Editor-in-Chief can make the final editorial decision." });
       }

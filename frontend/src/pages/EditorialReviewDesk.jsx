@@ -12,7 +12,7 @@ import {
 import ESignModal from "../components/ESignModal";
 import SafeHtml from "../components/SafeHtml";
 import Select from "../components/Select";
-import { hasRole } from "../utils/rbac";
+import { getUserRoles, hasRole } from "../utils/rbac";
 
 const CHECK_LABELS = [
   "Formatting checked",
@@ -94,7 +94,7 @@ export default function EditorialReviewDesk({ role }) {
   const current = filteredQueue.find((a) => a.id === selectedId) || filteredQueue[0] || null;
   const rule = current ? STAGE_RULES[current.status] : null;
   const canActAtStage = !!(rule && rule.roles.some((r) => hasRole(role, r)));
-  const allowedCheckIdxs = ROLE_CHECK_INDEXES[role] || [];
+  const allowedCheckIdxs = [...new Set(getUserRoles(role).flatMap((r) => ROLE_CHECK_INDEXES[r] || []))];
 
   const openChecklist = () => {
     if (!current) return;
@@ -575,7 +575,7 @@ export default function EditorialReviewDesk({ role }) {
                 <option value="">Choose staff reviewer</option>
                 {staff.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.full_name} ({u.role})
+                    {u.full_name} ({(u.roles && u.roles.join(", ")) || u.role})
                   </option>
                 ))}
               </Select>

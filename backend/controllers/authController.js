@@ -2,7 +2,7 @@ const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { pool } = require("../config/db");
-const { normalizeRole, getAllowedModules, recordAuditLog, createNotification } = require("../utils/rbac");
+const { normalizeRole, normalizeRoles, getAllowedModules, recordAuditLog, createNotification } = require("../utils/rbac");
 
 const loginUser = async (req, res) => {
   try {
@@ -38,23 +38,25 @@ const loginUser = async (req, res) => {
       });
     }
 
-    const canonicalRole = normalizeRole(user.role);
+    const roles = normalizeRoles(user.roles?.length ? user.roles : user.role);
+    const canonicalRole = roles[0] || normalizeRole(user.role);
     const token = jwt.sign(
       {
         id: user.id,
         username: user.username,
         role: canonicalRole,
+        roles,
       },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
 
     await recordAuditLog({
-      user: { id: user.id, username: user.username, canonicalRole },
+      user: { id: user.id, username: user.username, canonicalRole, roles },
       actionType: "USER_LOGIN",
       entityType: "USER",
       entityId: user.id,
-      details: `Logged in as ${canonicalRole}`,
+      details: `Logged in with role(s): ${roles.join(", ")}`,
     });
 
     return res.status(200).json({
@@ -68,9 +70,10 @@ const loginUser = async (req, res) => {
         email: user.email,
         department: user.department,
         role: canonicalRole,
+        roles,
         rawRole: user.role,
         status: user.status,
-        allowedModules: getAllowedModules(canonicalRole),
+        allowedModules: getAllowedModules(roles),
       },
     });
   } catch (error) {
@@ -108,6 +111,7 @@ const getCurrentUser = async (req, res) => {
       email: req.user.email,
       department: req.user.department,
       role: req.user.canonicalRole,
+      roles: req.user.roles,
       status: "Active",
       allowedModules: req.user.allowedModules,
     },

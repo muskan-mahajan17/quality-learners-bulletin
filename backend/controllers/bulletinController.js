@@ -191,7 +191,39 @@ const createBulletin = async (req, res) => {
       });
     }
 
-    if (submission_deadline > review_deadline || review_deadline > planned_date) {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
+    ];
+    const currentYear = now.getFullYear();
+    const currentMonthIdx = now.getMonth();
+    const resolvedYear = Number(pub_year) || currentYear;
+    const resolvedMonth = pub_month || MONTH_NAMES[currentMonthIdx];
+    const resolvedMonthIdx = MONTH_NAMES.indexOf(resolvedMonth);
+    if (
+      resolvedYear < currentYear ||
+      resolvedMonthIdx === -1 ||
+      (resolvedYear === currentYear && resolvedMonthIdx < currentMonthIdx)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Publication month and year cannot be in the past. Please select the current or a future month/year.",
+      });
+    }
+
+    const subStr = String(submission_deadline).slice(0, 10);
+    const revStr = String(review_deadline).slice(0, 10);
+    const planStr = String(planned_date).slice(0, 10);
+    if (subStr < todayStr || revStr < todayStr || planStr < todayStr) {
+      return res.status(400).json({
+        success: false,
+        message: "Past dates are not allowed. Submission deadline, review deadline, and planned publication date must be today or a future date.",
+      });
+    }
+
+    if (subStr > revStr || revStr > planStr) {
       return res.status(400).json({
         success: false,
         message: "Dates must be chronological: Submission deadline <= Review deadline <= Planned publication.",
@@ -232,7 +264,7 @@ const createBulletin = async (req, res) => {
         review_deadline,
         chief_name || "Udaykumar K Rakibe",
         editorial_team || null,
-        cover_message || "Learn • Un-Learn • Re-Learn™",
+        cover_message ? String(cover_message).trim() : null,
         editorial_theme || null,
         description || null,
         req.user.id,
@@ -286,13 +318,51 @@ const updateBulletin = async (req, res) => {
       description,
     } = req.body;
 
-    if (submission_deadline && review_deadline && planned_date) {
-      if (submission_deadline > review_deadline || review_deadline > planned_date) {
-        return res.status(400).json({
-          success: false,
-          message: "Dates must be chronological: Submission deadline <= Review deadline <= Planned publication.",
-        });
-      }
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
+    ];
+    const currentYear = now.getFullYear();
+    const currentMonthIdx = now.getMonth();
+    const nextYear = pub_year ? Number(pub_year) : Number(existing.pub_year || currentYear);
+    const nextMonth = pub_month || existing.pub_month || MONTH_NAMES[currentMonthIdx];
+    const nextMonthIdx = MONTH_NAMES.indexOf(nextMonth);
+    const periodChanged =
+      (pub_year && Number(pub_year) !== Number(existing.pub_year)) ||
+      (pub_month && pub_month !== existing.pub_month);
+    if (
+      periodChanged &&
+      (nextYear < currentYear || nextMonthIdx === -1 || (nextYear === currentYear && nextMonthIdx < currentMonthIdx))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Publication month and year cannot be in the past. Please select the current or a future month/year.",
+      });
+    }
+
+    const fmtDate = (d) => (d ? String(d).slice(0, 10) : "");
+    const nextSub = submission_deadline ? fmtDate(submission_deadline) : fmtDate(existing.submission_deadline);
+    const nextRev = review_deadline ? fmtDate(review_deadline) : fmtDate(existing.review_deadline);
+    const nextPlan = planned_date ? fmtDate(planned_date) : fmtDate(existing.planned_date);
+
+    if (
+      (submission_deadline && nextSub !== fmtDate(existing.submission_deadline) && nextSub < todayStr) ||
+      (review_deadline && nextRev !== fmtDate(existing.review_deadline) && nextRev < todayStr) ||
+      (planned_date && nextPlan !== fmtDate(existing.planned_date) && nextPlan < todayStr)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Past dates are not allowed. Updated dates must be today or a future date.",
+      });
+    }
+
+    if (nextSub && nextRev && nextPlan && (nextSub > nextRev || nextRev > nextPlan)) {
+      return res.status(400).json({
+        success: false,
+        message: "Dates must be chronological: Submission deadline <= Review deadline <= Planned publication.",
+      });
     }
 
     const history = [...existing.history, { message: "Bulletin details updated", by: req.user.fullName, at: new Date().toISOString() }];

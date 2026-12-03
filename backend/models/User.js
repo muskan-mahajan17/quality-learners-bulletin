@@ -1,5 +1,49 @@
 const { pool } = require("../config/db");
 const bcrypt = require("bcrypt");
+const { normalizeRoles } = require("../utils/rbac");
+
+async function syncUserRoles(conn, userId, rolesList) {
+  const cleanRoles = normalizeRoles(rolesList);
+  await conn.execute("DELETE FROM user_roles WHERE user_id = ?", [userId]);
+  for (const roleName of cleanRoles) {
+    await conn.execute(
+      "INSERT IGNORE INTO user_roles (user_id, role_name) VALUES (?, ?)",
+      [userId, roleName]
+    );
+  }
+  return cleanRoles;
+}
+
+async function attachRolesToUsers(rows) {
+  if (!rows || rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const placeholders = ids.map(() => "?").join(",");
+  let roleMap = new Map();
+
+  try {
+    const [roleRows] = await pool.execute(
+      `SELECT user_id, role_name FROM user_roles WHERE user_id IN (${placeholders}) ORDER BY id ASC`,
+      ids
+    );
+    for (const row of roleRows) {
+      if (!roleMap.has(row.user_id)) roleMap.set(row.user_id, []);
+      roleMap.get(row.user_id).push(row.role_name);
+    }
+  } catch {
+    // Fallback cleanly if user_roles table has not been initialized yet
+  }
+
+  return rows.map((u) => {
+    const assigned = normalizeRoles(
+      roleMap.get(u.id)?.length ? roleMap.get(u.id) : u.role
+    );
+    return {
+      ...u,
+      role: assigned[0] || u.role,
+      roles: assigned,
+    };
+  });
+}
 
 const User = {
   async create(userData) {
@@ -10,27 +54,41 @@ const User = {
       password,
       department,
       role,
+      roles,
       status = "Active",
     } = userData;
 
+    const assignedRoles = normalizeRoles(roles?.length ? roles : role);
+    const primaryRole = assignedRoles[0] || role;
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const [result] = await pool.execute(
-      `INSERT INTO users
-      (username, full_name, email, password, department, role, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        username,
-        fullName,
-        email,
-        hashedPassword,
-        department || "General",
-        role,
-        ["Active", "Inactive"].includes(status) ? status : "Active",
-      ]
-    );
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.execute(
+        `INSERT INTO users
+        (username, full_name, email, password, department, role, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          username,
+          fullName,
+          email,
+          hashedPassword,
+          department || "General",
+          primaryRole,
+          ["Active", "Inactive"].includes(status) ? status : "Active",
+        ]
+      );
 
-    return result;
+      await syncUserRoles(conn, result.insertId, assignedRoles);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
   },
 
   async getAll() {
@@ -48,7 +106,7 @@ const User = {
       ORDER BY id DESC`
     );
 
-    return users;
+    return attachRolesToUsers(users);
   },
 
   async getById(id) {
@@ -67,21 +125,37 @@ const User = {
       [id]
     );
 
-    return users[0];
+    const enriched = await attachRolesToUsers(users);
+    return enriched[0];
   },
 
   async update(id, userData) {
     const fullName = userData.fullName || userData.full_name;
-    const { email, department, role, status } = userData;
+    const { email, department, role, roles, status } = userData;
+    const assignedRoles = normalizeRoles(roles?.length ? roles : role);
+    const primaryRole = assignedRoles[0] || role;
 
-    const [result] = await pool.execute(
-      `UPDATE users
-       SET full_name = ?, email = ?, department = ?, role = ?, status = COALESCE(?, status)
-       WHERE id = ?`,
-      [fullName, email, department || "General", role, status || null, id]
-    );
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.execute(
+        `UPDATE users
+         SET full_name = ?, email = ?, department = ?, role = ?, status = COALESCE(?, status)
+         WHERE id = ?`,
+        [fullName, email, department || "General", primaryRole, status || null, id]
+      );
 
-    return result;
+      if (assignedRoles.length > 0) {
+        await syncUserRoles(conn, id, assignedRoles);
+      }
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
   },
 
   async updateStatus(id, status) {
@@ -111,7 +185,8 @@ const User = {
       [username]
     );
 
-    return users[0];
+    const enriched = await attachRolesToUsers(users);
+    return enriched[0];
   },
 
   async resetPassword(id, newPassword) {

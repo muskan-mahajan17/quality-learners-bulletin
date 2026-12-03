@@ -378,6 +378,26 @@ async function initSchema() {
     }
   }
 
+  // Ensure relational user_roles junction table exists and backfill existing primary roles
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_roles (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      role_name VARCHAR(100) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uniq_user_role (user_id, role_name),
+      KEY idx_user_roles_user (user_id),
+      KEY idx_user_roles_role (role_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  await pool.query(`
+    INSERT IGNORE INTO user_roles (user_id, role_name)
+    SELECT id, role FROM users
+    WHERE role IS NOT NULL AND TRIM(role) <> ''
+  `);
+
   // 9. Seed initial baseline bulletin/directory/session/regulatory data ONLY if bulletins table is empty
   const [bCount] = await pool.query("SELECT COUNT(*) AS cnt FROM bulletins");
   if (bCount[0].cnt === 0) {

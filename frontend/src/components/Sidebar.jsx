@@ -1,4 +1,4 @@
-import { canAccessModule } from "../utils/rbac";
+import { canAccessModule, formatRoleList } from "../utils/rbac";
 
 const icons = {
   book: "M4 19V4h6q2 0 2 2v14q-1-1-3-1Zm8 1q1-1 3-1h5V4h-6q-2 0-2 2",
@@ -57,7 +57,6 @@ const menuGroups = [
       ["Contributor & Editorial Directory", "users"],
       ["Analytics & Reports", "chart"],
       ["Notifications", "bell"],
-      ["Settings & Data Management", "settings"],
     ],
   },
 ];
@@ -111,8 +110,8 @@ function Sidebar({ onNavigate, activePage, role, isOpen = false, onClose }) {
 
           <div className="relative mt-4 flex items-center gap-2 rounded-lg border border-[#dcefe8] bg-[#f0faf6] px-3 py-2">
             <span className="h-2 w-2 rounded-full bg-[#16a085] shadow-[0_0_7px_#16a085]" />
-            <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[#39766d]">
-              {role || "Editorial Workspace"}
+            <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[#39766d]" title={formatRoleList(role)}>
+              {formatRoleList(role) || "Editorial Workspace"}
             </span>
           </div>
         </div>
@@ -145,7 +144,7 @@ function Sidebar({ onNavigate, activePage, role, isOpen = false, onClose }) {
                         onClose?.();
                       }}
                       aria-current={isActive ? "page" : undefined}
-                      title={permitted ? item : `${item} (Restricted for ${role})`}
+                      title={permitted ? item : `${item} (Restricted for ${formatRoleList(role)})`}
                       className={`group/item relative flex min-h-[38px] w-full items-center gap-3 overflow-hidden rounded-xl border px-3 py-2 text-left text-[12px] leading-[1.35] transition-all duration-200 ${
                         isActive
                           ? "border-[#172f4f] bg-gradient-to-r from-[#087f78] to-[#243f63] font-bold text-white shadow-[0_5px_13px_rgba(8,127,120,0.18)]"

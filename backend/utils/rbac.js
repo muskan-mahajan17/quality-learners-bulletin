@@ -35,6 +35,35 @@ function normalizeRole(role) {
   return ROLE_ALIASES[String(role).trim()] || String(role).trim();
 }
 
+function normalizeRoles(rolesInput) {
+  const rawList = Array.isArray(rolesInput)
+    ? rolesInput
+    : typeof rolesInput === "string"
+      ? rolesInput.split(",")
+      : rolesInput
+        ? [rolesInput]
+        : [];
+  const seen = new Set();
+  const result = [];
+  for (const item of rawList) {
+    const canonical = normalizeRole(item);
+    if (canonical && !seen.has(canonical)) {
+      seen.add(canonical);
+      result.push(canonical);
+    }
+  }
+  return result;
+}
+
+function hasAnyRole(userOrRoles, ...allowedRoles) {
+  const userRoles =
+    userOrRoles && typeof userOrRoles === "object" && !Array.isArray(userOrRoles)
+      ? normalizeRoles(userOrRoles.roles?.length ? userOrRoles.roles : userOrRoles.canonicalRole || userOrRoles.role)
+      : normalizeRoles(userOrRoles);
+  const allowed = normalizeRoles(allowedRoles.flat());
+  return userRoles.some((r) => allowed.includes(r));
+}
+
 // Modules each role is authorized to open (matching SRD §4, §6, and Role-wise Responsibilities)
 const MODULE_ACCESS = {
   "Executive Dashboard": CANONICAL_ROLES,
@@ -95,10 +124,10 @@ const MODULE_ACCESS = {
   "Admin Panel": ["System Administrator"],
 };
 
-function getAllowedModules(role) {
-  const canonical = normalizeRole(role);
+function getAllowedModules(roleOrRoles) {
+  const userRoles = normalizeRoles(roleOrRoles);
   return Object.entries(MODULE_ACCESS)
-    .filter(([, roles]) => roles.includes(canonical))
+    .filter(([, allowedRoles]) => userRoles.some((r) => allowedRoles.includes(r)))
     .map(([mod]) => mod);
 }
 
@@ -107,13 +136,18 @@ async function recordAuditLog(
   executor = pool
 ) {
   try {
+    const roleLabel = (
+      Array.isArray(user?.roles) && user.roles.length > 0
+        ? user.roles.join(", ")
+        : user?.canonicalRole || user?.role || ""
+    ).slice(0, 98) || null;
     await executor.execute(
       `INSERT INTO audit_logs (user_id, username, role_name, action_type, entity_type, entity_id, details)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         user?.id || null,
         user?.username || null,
-        user?.canonicalRole || user?.role || null,
+        roleLabel,
         actionType,
         entityType,
         entityId,
@@ -132,19 +166,25 @@ async function createNotification(
   try {
     let resolvedUserId = userId;
     if (!resolvedUserId && targetRole) {
+      const canonicalTarget = normalizeRole(targetRole);
       const possibleRoles = Object.entries(ROLE_ALIASES)
-        .filter(([, canonical]) => canonical === normalizeRole(targetRole))
+        .filter(([, canonical]) => canonical === canonicalTarget)
         .map(([raw]) => raw);
+      if (!possibleRoles.includes(canonicalTarget)) possibleRoles.push(canonicalTarget);
       const placeholders = possibleRoles.map(() => "?").join(",");
       const [users] = await executor.execute(
-        `SELECT id FROM users WHERE role IN (${placeholders}) AND status = 'Active'`,
-        possibleRoles
+        `SELECT DISTINCT u.id
+         FROM users u
+         LEFT JOIN user_roles ur ON ur.user_id = u.id
+         WHERE u.status = 'Active'
+           AND (u.role IN (${placeholders}) OR ur.role_name IN (${placeholders}))`,
+        [...possibleRoles, ...possibleRoles]
       );
       for (const u of users) {
         await executor.execute(
           `INSERT INTO notifications (user_id, submission_id, title, message, notification_type, target_type, target_id, target_role)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [u.id, submissionId, title, message, type, targetType, targetId, normalizeRole(targetRole)]
+          [u.id, submissionId, title, message, type, targetType, targetId, canonicalTarget]
         );
       }
       return;
@@ -167,6 +207,8 @@ module.exports = {
   ROLE_ALIASES,
   MODULE_ACCESS,
   normalizeRole,
+  normalizeRoles,
+  hasAnyRole,
   getAllowedModules,
   recordAuditLog,
   createNotification,

@@ -35,10 +35,16 @@ async function performESign(conn, { user, esignPassword, signatureMeaning, entit
   }
 
   const signedAt = new Date();
+  const roleLabel = (
+    Array.isArray(user.roles) && user.roles.length > 0
+      ? user.roles.join(", ")
+      : user.canonicalRole || user.role || ""
+  ).slice(0, 98);
+
   const audit = await recordESignatureAudit(
     {
       userId: user.id,
-      roleName: user.canonicalRole || user.role,
+      roleName: roleLabel,
       entityType,
       entityId,
       actionCode,
@@ -66,7 +72,8 @@ async function performESign(conn, { user, esignPassword, signatureMeaning, entit
     signatureHash: audit.signatureHash,
     signedAt: audit.signedAt,
     signedBy: check.signer.full_name,
-    role: user.canonicalRole || user.role,
+    role: roleLabel,
+    roles: user.roles || [user.canonicalRole || user.role],
   };
 }
 

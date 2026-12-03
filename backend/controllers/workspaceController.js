@@ -88,6 +88,13 @@ const createSession = async (req, res) => {
     if (!title || !speaker_name || !summary) {
       return res.status(400).json({ success: false, message: "Title, speaker name, and summary are required." });
     }
+    if (session_date) {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      if (String(session_date).slice(0, 10) < todayStr) {
+        return res.status(400).json({ success: false, message: "Session date cannot be in the past. Select today or a future date." });
+      }
+    }
     const [cnt] = await pool.execute("SELECT COUNT(*) AS c FROM learning_journey");
     const refCode = ref_code?.trim() || `QLS-${String(Number(cnt[0].c) + 1).padStart(3, "0")}`;
     const history = [{ message: "Session created", by: req.user.fullName, at: new Date().toISOString() }];
@@ -156,6 +163,13 @@ const createRegulatory = async (req, res) => {
     const b = req.body;
     if (!b.title_or_company || !b.agency_or_authority || !b.summary_observations) {
       return res.status(400).json({ success: false, message: "Title/company, authority/agency, and observations/decision are required." });
+    }
+    if (b.event_date) {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      if (String(b.event_date).slice(0, 10) < todayStr) {
+        return res.status(400).json({ success: false, message: "Event date cannot be in the past. Select today or a future date." });
+      }
     }
     const [cnt] = await pool.execute("SELECT COUNT(*) AS c FROM regulatory_updates WHERE region_type = ?", [region]);
     const refCode = `${region === "Global" ? "FDA" : "IND"}-${String(Number(cnt[0].c) + 1).padStart(3, "0")}`;

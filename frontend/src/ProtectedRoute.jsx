@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { getLoggedInUser, isAdminRole, normalizeRole } from "./utils/rbac";
+import { getLoggedInUser, hasRole, isAdminRole } from "./utils/rbac";
 
 function ProtectedRoute({ children, allowedRole }) {
   const token =
@@ -14,11 +14,8 @@ function ProtectedRoute({ children, allowedRole }) {
 
   if (allowedRole) {
     const allowedList = Array.isArray(allowedRole) ? allowedRole : [allowedRole];
-    const normalizedAllowed = allowedList.map(normalizeRole);
-    const userRole = normalizeRole(user.role);
-
-    if (!normalizedAllowed.includes(userRole)) {
-      return <Navigate to={isAdminRole(userRole) ? "/admin-dashboard" : "/"} replace />;
+    if (!hasRole(user, ...allowedList)) {
+      return <Navigate to={isAdminRole(user) ? "/admin-dashboard" : "/"} replace />;
     }
   }
 

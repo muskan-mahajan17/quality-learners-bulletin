@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getLoggedInUser } from "../utils/rbac";
+import { formatRoleList, getLoggedInUser } from "../utils/rbac";
 
 export default function ESignModal({
   isOpen,
@@ -73,8 +73,8 @@ export default function ESignModal({
               <span className="font-bold text-slate-800">{user?.fullName || user?.username}</span>
             </div>
             <div className="mt-1.5 flex justify-between gap-2">
-              <span className="text-slate-500">Authenticated Role:</span>
-              <span className="font-bold text-teal-700">{user?.role}</span>
+              <span className="shrink-0 text-slate-500">Authenticated Role(s):</span>
+              <span className="text-right font-bold text-teal-700">{formatRoleList(user)}</span>
             </div>
           </div>
 

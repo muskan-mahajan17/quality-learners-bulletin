@@ -61,16 +61,20 @@ function Login() {
         sessionStorage.setItem("user", JSON.stringify(data.user));
       }
 
+      const roleSummary = Array.isArray(data.user.roles) && data.user.roles.length > 0
+        ? data.user.roles.join(", ")
+        : data.user.role;
+
       window.dispatchEvent(
         new CustomEvent("ql:toast", {
           detail: {
             title: "Login Successful",
-            message: `Welcome back, ${data.user.full_name || data.user.username} (${data.user.role}).`,
+            message: `Welcome back, ${data.user.fullName || data.user.full_name || data.user.username} (${roleSummary}).`,
           },
         })
       );
 
-      if (isAdminRole(data.user.role)) {
+      if (isAdminRole(data.user)) {
         navigate("/admin-dashboard", { replace: true });
       } else {
         navigate("/", { replace: true });

@@ -7,6 +7,78 @@ import {
   getAllRoles,
 } from "../../services/api";
 import Select from "../../components/Select";
+import MultiSelect from "../../components/MultiSelect";
+import { CANONICAL_ROLES, MODULE_ACCESS, normalizeRole, normalizeRoles } from "../../utils/rbac";
+
+function getUnlockedModules(selectedRoles) {
+  const clean = normalizeRoles(selectedRoles);
+  if (clean.length === 0) return [];
+  return Object.entries(MODULE_ACCESS)
+    .filter(([, allowed]) => clean.some((r) => allowed.includes(r)))
+    .map(([mod]) => mod);
+}
+
+function buildRoleOptions(dbRoles) {
+  const byCanonical = new Map();
+  for (const name of CANONICAL_ROLES) {
+    byCanonical.set(name, { role_name: name, description: "" });
+  }
+  for (const r of dbRoles || []) {
+    const canonical = normalizeRole(r.role_name);
+    if (!canonical) continue;
+    const prev = byCanonical.get(canonical);
+    byCanonical.set(canonical, {
+      role_name: canonical,
+      description: r.description || prev?.description || "",
+    });
+  }
+  return Array.from(byCanonical.values());
+}
+
+function MultiRoleSelector({ roles, selectedRoles, onChange }) {
+  const roleOptions = useMemo(
+    () =>
+      buildRoleOptions(roles).map((r) => ({
+        value: r.role_name,
+        label: r.role_name,
+        description: r.description,
+      })),
+    [roles]
+  );
+  const cleanSelected = normalizeRoles(selectedRoles);
+  const unlockedModules = getUnlockedModules(cleanSelected);
+
+  return (
+    <div className="space-y-2.5">
+      <MultiSelect
+        options={roleOptions}
+        value={cleanSelected}
+        onChange={(next) => onChange(normalizeRoles(next))}
+        placeholder="Select one or more roles..."
+        searchPlaceholder="Search roles..."
+        required
+      />
+
+      {unlockedModules.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Combined Module Permissions ({unlockedModules.length})
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {unlockedModules.map((mod) => (
+              <span
+                key={mod}
+                className="rounded-md border border-teal-200 bg-white px-2 py-0.5 text-[10px] font-medium text-teal-800"
+              >
+                {mod}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function UserManagement({ users, setUsers, activePage }) {
   const [roles, setRoles] = useState([]);
@@ -21,16 +93,18 @@ function UserManagement({ users, setUsers, activePage }) {
   const [resetMessage, setResetMessage] = useState("");
   const [resetSuccess, setResetSuccess] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const emptyCreateForm = {
     username: "",
     fullName: "",
     email: "",
-    department: "Editorial",
-    role: "",
+    roles: [],
     status: "Active",
     password: "",
-  });
+  };
+
+  const [formData, setFormData] = useState(emptyCreateForm);
 
   useEffect(() => {
     getAllRoles()
@@ -38,17 +112,9 @@ function UserManagement({ users, setUsers, activePage }) {
       .catch(() => {});
   }, []);
 
-  const departments = [
-    "Administration",
-    "Editorial",
-    "Quality Assurance",
-    "Regulatory Affairs",
-    "Publishing",
-    "Learning & Development",
-  ];
-
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
+      const userRoles = normalizeRoles(user.roles?.length ? user.roles : user.role);
       const matchesStatus =
         activePage === "active-users"
           ? user.status === "Active"
@@ -56,10 +122,10 @@ function UserManagement({ users, setUsers, activePage }) {
           ? user.status === "Inactive"
           : true;
 
-      const matchesRole = roleFilter === "All" || user.role === roleFilter;
+      const matchesRole = roleFilter === "All" || userRoles.includes(roleFilter);
 
       const matchesSearch =
-        `${user.username} ${user.fullName} ${user.email} ${user.department} ${user.role}`
+        `${user.username} ${user.fullName} ${user.email} ${userRoles.join(" ")}`
           .toLowerCase()
           .includes(search.toLowerCase());
 
@@ -69,29 +135,33 @@ function UserManagement({ users, setUsers, activePage }) {
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
+    const assignedRoles = normalizeRoles(formData.roles);
+    if (assignedRoles.length === 0) {
+      alert("Please select at least one role for this user.");
+      return;
+    }
     try {
-      const data = await createUser(formData);
+      const payload = {
+        ...formData,
+        role: assignedRoles[0],
+        roles: assignedRoles,
+      };
+      const data = await createUser(payload);
       const newUser = {
         id: data.userId,
         username: formData.username,
         fullName: formData.fullName,
         email: formData.email,
-        department: formData.department,
-        role: formData.role,
+        department: "General",
+        role: assignedRoles[0],
+        roles: assignedRoles,
         status: formData.status,
       };
       setUsers((prev) => [newUser, ...prev]);
-      setFormData({
-        username: "",
-        fullName: "",
-        email: "",
-        department: "Editorial",
-        role: "",
-        status: "Active",
-        password: "",
-      });
+      setFormData(emptyCreateForm);
+      setShowCreatePassword(false);
       setShowForm(false);
-      setToastMsg("User created and saved to MySQL!");
+      setToastMsg(`User created with ${assignedRoles.length} role(s) and saved to MySQL!`);
     } catch (error) {
       alert(error.message || "Failed to create user");
     }
@@ -100,19 +170,29 @@ function UserManagement({ users, setUsers, activePage }) {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editUserObj) return;
+    const assignedRoles = normalizeRoles(editUserObj.roles?.length ? editUserObj.roles : editUserObj.role);
+    if (assignedRoles.length === 0) {
+      alert("Please assign at least one role.");
+      return;
+    }
     try {
       await updateUser(editUserObj.id, {
         fullName: editUserObj.fullName,
         email: editUserObj.email,
         department: editUserObj.department,
-        role: editUserObj.role,
+        role: assignedRoles[0],
+        roles: assignedRoles,
         status: editUserObj.status,
       });
       setUsers((prev) =>
-        prev.map((u) => (u.id === editUserObj.id ? { ...u, ...editUserObj } : u))
+        prev.map((u) =>
+          u.id === editUserObj.id
+            ? { ...u, ...editUserObj, role: assignedRoles[0], roles: assignedRoles }
+            : u
+        )
       );
       setEditUserObj(null);
-      setToastMsg("User details & role updated in MySQL!");
+      setToastMsg("User details & role permissions updated in MySQL!");
     } catch (error) {
       alert(error.message || "Failed to update user");
     }
@@ -179,7 +259,11 @@ function UserManagement({ users, setUsers, activePage }) {
         </div>
 
         <button
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            setFormData(emptyCreateForm);
+            setShowCreatePassword(false);
+            setShowForm(true);
+          }}
           className="rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-cyan-700"
         >
           + New Account
@@ -216,8 +300,8 @@ function UserManagement({ users, setUsers, activePage }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none"
             >
               <option value="All">All Roles</option>
-              {roles.map((r) => (
-                <option key={r.id} value={r.role_name}>{r.role_name}</option>
+              {buildRoleOptions(roles).map((r) => (
+                <option key={r.role_name} value={r.role_name}>{r.role_name}</option>
               ))}
             </Select>
             <input
@@ -237,23 +321,30 @@ function UserManagement({ users, setUsers, activePage }) {
                 <th className="px-5 py-3.5">Username</th>
                 <th className="px-5 py-3.5">Full Name</th>
                 <th className="px-5 py-3.5">Email</th>
-                <th className="px-5 py-3.5">Department</th>
-                <th className="px-5 py-3.5">Assigned Role</th>
+                <th className="px-5 py-3.5">Assigned Role(s)</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredUsers.map((user) => (
+              {filteredUsers.map((user) => {
+                const userRoles = normalizeRoles(user.roles?.length ? user.roles : user.role);
+                return (
                 <tr key={user.id} className="hover:bg-slate-50">
                   <td className="px-5 py-3.5 font-semibold text-slate-800">{user.username}</td>
                   <td className="px-5 py-3.5 text-slate-700">{user.fullName}</td>
                   <td className="px-5 py-3.5 text-slate-600">{user.email}</td>
-                  <td className="px-5 py-3.5 text-slate-600">{user.department}</td>
                   <td className="px-5 py-3.5">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                      {user.role}
-                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {userRoles.map((r) => (
+                        <span
+                          key={r}
+                          className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold text-teal-800"
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
                   </td>
                   <td className="px-5 py-3.5">
                     <span
@@ -268,7 +359,12 @@ function UserManagement({ users, setUsers, activePage }) {
                   </td>
                   <td className="px-5 py-3.5 space-x-3 whitespace-nowrap">
                     <button
-                      onClick={() => setEditUserObj({ ...user })}
+                      onClick={() =>
+                        setEditUserObj({
+                          ...user,
+                          roles: userRoles,
+                        })
+                      }
                       className="font-medium text-blue-600 hover:underline"
                     >
                       Edit
@@ -293,7 +389,8 @@ function UserManagement({ users, setUsers, activePage }) {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -302,18 +399,21 @@ function UserManagement({ users, setUsers, activePage }) {
       {/* Create User Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <h3 className="text-xl font-bold text-slate-800">Create New User</h3>
               <button onClick={() => setShowForm(false)} className="text-2xl text-slate-400">×</button>
             </div>
-            <form onSubmit={handleCreateUser} className="mt-5 space-y-4">
+            <form onSubmit={handleCreateUser} autoComplete="off" className="mt-5 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Full Name *</label>
                   <input
+                    name="create_full_name"
+                    autoComplete="off"
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                    placeholder="Enter full name"
                     required
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
@@ -321,8 +421,14 @@ function UserManagement({ users, setUsers, activePage }) {
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Username *</label>
                   <input
+                    name="create_account_username"
+                    autoComplete="off"
+                    readOnly
+                    onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
+                    onMouseDown={(e) => e.currentTarget.removeAttribute("readonly")}
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    placeholder="Enter new username"
                     required
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
@@ -331,54 +437,50 @@ function UserManagement({ users, setUsers, activePage }) {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Email *</label>
                   <input
                     type="email"
+                    name="create_account_email"
+                    autoComplete="off"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="Enter email address"
                     required
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Department *</label>
-                  <Select
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
-                  >
-                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </Select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Assigned Role *</label>
-                  <Select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="">Select Role</option>
-                    {roles.map((r) => <option key={r.id} value={r.role_name}>{r.role_name}</option>)}
-                  </Select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Account Status *</label>
-                  <Select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </Select>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Password * (min 8 chars)</label>
+                  <div className="relative">
+                    <input
+                      type={showCreatePassword ? "text" : "password"}
+                      name="create_account_password"
+                      autoComplete="new-password"
+                      data-lpignore="true"
+                      readOnly
+                      onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
+                      onMouseDown={(e) => e.currentTarget.removeAttribute("readonly")}
+                      minLength={8}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      placeholder="Set a password (min 8 characters)"
+                      required
+                      className="w-full rounded-lg border border-slate-300 py-2.5 pl-3.5 pr-16 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCreatePassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#087f83] hover:underline"
+                    >
+                      {showCreatePassword ? "HIDE" : "SHOW"}
+                    </button>
+                  </div>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Password * (min 8 chars)</label>
-                  <input
-                    type="password"
-                    minLength={8}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Assigned Roles & Permissions * <span className="font-normal text-slate-400">(Multi-role allowed)</span>
+                  </label>
+                  <MultiRoleSelector
+                    roles={roles}
+                    selectedRoles={formData.roles}
+                    onChange={(nextRoles) => setFormData({ ...formData, roles: nextRoles })}
                   />
                 </div>
               </div>
@@ -398,44 +500,33 @@ function UserManagement({ users, setUsers, activePage }) {
       {/* Edit User Modal */}
       {editUserObj && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <h3 className="text-lg font-bold text-slate-800">Edit User · @{editUserObj.username}</h3>
               <button onClick={() => setEditUserObj(null)} className="text-2xl text-slate-400">×</button>
             </div>
             <form onSubmit={handleEditSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Full Name *</label>
-                <input
-                  value={editUserObj.fullName}
-                  onChange={(e) => setEditUserObj({ ...editUserObj, fullName: e.target.value })}
-                  required
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Email *</label>
-                <input
-                  type="email"
-                  value={editUserObj.email}
-                  onChange={(e) => setEditUserObj({ ...editUserObj, email: e.target.value })}
-                  required
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Role *</label>
-                  <Select
-                    value={editUserObj.role}
-                    onChange={(e) => setEditUserObj({ ...editUserObj, role: e.target.value })}
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Full Name *</label>
+                  <input
+                    value={editUserObj.fullName}
+                    onChange={(e) => setEditUserObj({ ...editUserObj, fullName: e.target.value })}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
-                  >
-                    {roles.map((r) => <option key={r.id} value={r.role_name}>{r.role_name}</option>)}
-                  </Select>
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
                 </div>
                 <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Email *</label>
+                  <input
+                    type="email"
+                    value={editUserObj.email}
+                    onChange={(e) => setEditUserObj({ ...editUserObj, email: e.target.value })}
+                    required
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
                   <Select
                     value={editUserObj.status}
@@ -445,6 +536,22 @@ function UserManagement({ users, setUsers, activePage }) {
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                   </Select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Assigned Roles & Permissions * <span className="font-normal text-slate-400">(Multi-role allowed)</span>
+                  </label>
+                  <MultiRoleSelector
+                    roles={roles}
+                    selectedRoles={editUserObj.roles || [editUserObj.role]}
+                    onChange={(nextRoles) =>
+                      setEditUserObj({
+                        ...editUserObj,
+                        roles: nextRoles,
+                        role: nextRoles[0] || "",
+                      })
+                    }
+                  />
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">

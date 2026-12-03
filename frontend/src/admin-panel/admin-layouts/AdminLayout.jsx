@@ -12,7 +12,7 @@ import {
   getAllUsers,
   updateRole,
 } from "../../services/api";
-import { getLoggedInUser } from "../../utils/rbac";
+import { getLoggedInUser, normalizeRoles } from "../../utils/rbac";
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -27,7 +27,17 @@ function AdminLayout() {
   const loadUsers = async () => {
     try {
       const data = await getAllUsers();
-      setUsers((data.users || []).map((u) => ({ ...u, fullName: u.full_name })));
+      setUsers(
+        (data.users || []).map((u) => {
+          const rolesList = normalizeRoles(u.roles?.length ? u.roles : u.role);
+          return {
+            ...u,
+            fullName: u.full_name,
+            role: rolesList[0] || u.role,
+            roles: rolesList,
+          };
+        })
+      );
     } catch (error) {
       console.error("Failed to load users:", error.message);
     }

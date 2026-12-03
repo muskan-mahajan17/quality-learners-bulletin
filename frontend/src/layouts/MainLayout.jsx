@@ -19,11 +19,10 @@ import PublishedEditions from "../pages/PublishedEditions";
 import ContributorEditorialDirectory from "../pages/ContributorEditorialDirectory";
 import AnalyticsReports from "../pages/AnalyticsReports";
 import Notifications from "../pages/Notifications";
-import SettingsDataManagement from "../pages/SettingsDataManagement";
 import AccessDenied from "../components/AccessDenied";
 import ApplicationGuideModal from "../components/ApplicationGuideModal";
 import { useTheme } from "../context/ThemeContext";
-import { canAccessModule, getLoggedInUser } from "../utils/rbac";
+import { canAccessModule, getLoggedInUser, getUserRoles, hasRole } from "../utils/rbac";
 import { getNotifications } from "../services/api";
 
 function MainLayout() {
@@ -34,7 +33,9 @@ function MainLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme, setTheme } = useTheme();
 
-  const role = loggedInUser?.role || "";
+  const userRoles = getUserRoles(loggedInUser);
+  const role = userRoles.length > 0 ? userRoles : loggedInUser?.role || "";
+  const isReaderOnly = userRoles.length === 1 && userRoles[0] === "Reader";
 
   useEffect(() => {
     const loadUnread = async () => {
@@ -62,7 +63,7 @@ function MainLayout() {
     }
 
     if (activePage === "Executive Dashboard") {
-      return role === "Reader" ? (
+      return isReaderOnly ? (
         <ReaderDashboard onNavigate={setActivePage} user={loggedInUser} />
       ) : (
         <Dashboard onNavigate={setActivePage} role={role} user={loggedInUser} />
@@ -92,15 +93,18 @@ function MainLayout() {
             if (targetType === "BULLETIN") setActivePage("Final Bulletin Approval");
             else if (targetType === "CALL") setActivePage("Call for Articles");
             else if (targetType === "PUBLISHED_EDITION") setActivePage("Published Editions");
-            else if (role === "Contributor / Author") setActivePage("My Articles");
-            else if (role === "Editor-in-Chief") setActivePage("Editor-in-Chief Approval");
-            else setActivePage("Editorial Review Desk");
+            else if (hasRole(role, "Section Editor", "Technical Reviewer", "Fact Checker", "Editorial Coordinator")) {
+              setActivePage("Editorial Review Desk");
+            } else if (hasRole(role, "Editor-in-Chief")) {
+              setActivePage("Editor-in-Chief Approval");
+            } else if (hasRole(role, "Contributor / Author")) {
+              setActivePage("My Articles");
+            } else {
+              setActivePage("Editorial Review Desk");
+            }
           }}
         />
       );
-    }
-    if (activePage === "Settings & Data Management") {
-      return <SettingsDataManagement theme={theme} onThemeChange={setTheme} role={role} user={loggedInUser} />;
     }
     return <Dashboard onNavigate={setActivePage} role={role} user={loggedInUser} />;
   };

@@ -128,13 +128,15 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
 
   const filtered = useMemo(() => {
     return articles.filter((a) => {
+      const isMine = a.owner_user_id === user?.id || a.author_email === user?.email;
+      const mOwner = mode === "mine" ? isMine : true;
       const mStatus = statusFilter === "All" || a.status === statusFilter;
       const mSearch = `${a.ref_code || ""} ${a.title} ${a.author_name || ""} ${a.category || ""}`
         .toLowerCase()
         .includes(search.toLowerCase());
-      return mStatus && mSearch;
+      return mOwner && mStatus && mSearch;
     });
-  }, [articles, search, statusFilter]);
+  }, [articles, search, statusFilter, mode, user]);
 
   const openNew = () => {
     setEditingId(null);
@@ -340,7 +342,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none"
           >
-            <option value="All">All Statuses</option>
+            <option value="All">All Status</option>
             {["Draft", "Submitted", "Under Editorial Screening", "Under Technical Review", "Under Fact Checking", "Awaiting Editor-in-Chief Decision", "Revision Requested", "Resubmitted", "Accepted", "Rejected", "Deferred", "Assigned to Bulletin", "Published"].map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -366,7 +368,8 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((a) => {
-                  const canEdit = canAuthor && ["Draft", "Revision Requested", "Deferred"].includes(a.status);
+                  const isOwner = a.owner_user_id === user?.id || a.author_email === user?.email;
+                  const canEdit = canAuthor && isOwner && ["Draft", "Revision Requested", "Deferred"].includes(a.status);
                   return (
                     <tr key={a.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3">

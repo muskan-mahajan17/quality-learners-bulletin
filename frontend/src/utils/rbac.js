@@ -33,6 +33,38 @@ export function normalizeRole(role) {
   return ROLE_ALIASES[String(role).trim()] || String(role).trim();
 }
 
+export function normalizeRoles(rolesInput) {
+  const rawList = Array.isArray(rolesInput)
+    ? rolesInput
+    : typeof rolesInput === "string"
+      ? rolesInput.split(",")
+      : rolesInput
+        ? [rolesInput]
+        : [];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    const canonical = normalizeRole(item);
+    if (canonical && !seen.has(canonical)) {
+      seen.add(canonical);
+      out.push(canonical);
+    }
+  }
+  return out;
+}
+
+export function getUserRoles(userOrRoles) {
+  if (!userOrRoles) return [];
+  if (typeof userOrRoles === "object" && !Array.isArray(userOrRoles)) {
+    return normalizeRoles(userOrRoles.roles?.length ? userOrRoles.roles : userOrRoles.role);
+  }
+  return normalizeRoles(userOrRoles);
+}
+
+export function formatRoleList(userOrRoles) {
+  return getUserRoles(userOrRoles).join(" · ");
+}
+
 export const MODULE_ACCESS = {
   "Executive Dashboard": CANONICAL_ROLES,
   "Bulletin Management": ["Editorial Coordinator"],
@@ -88,23 +120,23 @@ export const MODULE_ACCESS = {
     "Final Publication Approver",
   ],
   Notifications: CANONICAL_ROLES,
-  "Settings & Data Management": CANONICAL_ROLES,
 };
 
-export function canAccessModule(role, moduleName) {
-  const canonical = normalizeRole(role);
+export function canAccessModule(userOrRoles, moduleName) {
+  const userRoles = getUserRoles(userOrRoles);
   const allowed = MODULE_ACCESS[moduleName];
   if (!allowed) return false;
-  return allowed.includes(canonical);
+  return userRoles.some((r) => allowed.includes(r));
 }
 
-export function hasRole(role, ...allowedRoles) {
-  const canonical = normalizeRole(role);
-  return allowedRoles.flat().map(normalizeRole).includes(canonical);
+export function hasRole(userOrRoles, ...allowedRoles) {
+  const userRoles = getUserRoles(userOrRoles);
+  const allowed = normalizeRoles(allowedRoles.flat());
+  return userRoles.some((r) => allowed.includes(r));
 }
 
-export function isAdminRole(role) {
-  return normalizeRole(role) === "System Administrator";
+export function isAdminRole(userOrRoles) {
+  return hasRole(userOrRoles, "System Administrator");
 }
 
 export function getLoggedInUser() {
@@ -112,9 +144,11 @@ export function getLoggedInUser() {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
+    const roles = normalizeRoles(parsed.roles?.length ? parsed.roles : parsed.role);
     return {
       ...parsed,
-      role: normalizeRole(parsed.role),
+      role: roles[0] || normalizeRole(parsed.role),
+      roles,
     };
   } catch {
     return null;

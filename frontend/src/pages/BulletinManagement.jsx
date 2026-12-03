@@ -3,31 +3,43 @@ import {
   createBulletin,
   duplicateBulletin,
   getBulletins,
+  getStaffUsers,
   updateBulletin,
   updateBulletinStatus,
 } from "../services/api";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
+import DateInput, { getTodayDateString } from "../components/DateInput";
+
+const months = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function getCurrentYearAndMonth() {
+  const now = new Date();
+  return { currentYear: now.getFullYear(), currentMonthIdx: now.getMonth() };
+}
 
 const emptyForm = {
   ref_code: "",
   issue_number: "",
   bulletin_title: "",
   theme: "",
-  pub_month: "December",
+  pub_month: months[new Date().getMonth()],
   pub_year: String(new Date().getFullYear()),
   planned_date: "",
   submission_deadline: "",
   review_deadline: "",
-  chief_name: "Udaykumar K Rakibe",
+  chief_name: "",
   editorial_team: "",
-  cover_message: "Learn • Un-Learn • Re-Learn™",
+  cover_message: "",
   editorial_theme: "",
   description: "",
 };
 
 const statusOptions = [
-  "All statuses",
+  "All status",
   "Draft",
   "Open for Submissions",
   "Submissions Closed",
@@ -39,17 +51,13 @@ const statusOptions = [
   "Archived",
 ];
 
-const months = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
 export default function BulletinManagement({ role }) {
   const canManage = hasRole(role, "Editorial Coordinator");
   const [bulletins, setBulletins] = useState([]);
+  const [chiefNames, setChiefNames] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [statusFilter, setStatusFilter] = useState("All status");
   const [selected, setSelected] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [showModal, setShowModal] = useState(false);
@@ -60,8 +68,16 @@ export default function BulletinManagement({ role }) {
   const loadBulletins = async () => {
     try {
       setLoading(true);
-      const res = await getBulletins();
+      const [res, staffRes] = await Promise.all([
+        getBulletins(),
+        getStaffUsers().catch(() => ({ users: [] })),
+      ]);
       setBulletins(res.bulletins || []);
+      const eics = (staffRes.users || [])
+        .filter((u) => u.status === "Active" && hasRole(u, "Editor-in-Chief"))
+        .map((u) => String(u.full_name || "").trim())
+        .filter(Boolean);
+      setChiefNames([...new Set(eics)]);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -75,7 +91,7 @@ export default function BulletinManagement({ role }) {
 
   const filtered = useMemo(() => {
     return bulletins.filter((b) => {
-      const matchesStatus = statusFilter === "All statuses" || b.status === statusFilter;
+      const matchesStatus = statusFilter === "All status" || b.status === statusFilter;
       const matchesSearch = `${b.ref_code || ""} ${b.bulletin_title} ${b.theme || ""}`
         .toLowerCase()
         .includes(search.toLowerCase());
@@ -91,14 +107,22 @@ export default function BulletinManagement({ role }) {
   };
 
   const openEdit = (b) => {
+    const { currentYear, currentMonthIdx } = getCurrentYearAndMonth();
+    const safeYear = Math.max(currentYear, Number(b.pub_year) || currentYear);
+    const rawMonthIdx = months.indexOf(b.pub_month);
+    const safeMonth =
+      safeYear === currentYear && (rawMonthIdx === -1 || rawMonthIdx < currentMonthIdx)
+        ? months[currentMonthIdx]
+        : b.pub_month || months[currentMonthIdx];
+
     setEditingId(b.id);
     setForm({
       ref_code: b.ref_code || "",
       issue_number: b.issue_number || "",
       bulletin_title: b.bulletin_title || "",
       theme: b.theme || "",
-      pub_month: b.pub_month || "December",
-      pub_year: String(b.pub_year || 2026),
+      pub_month: safeMonth,
+      pub_year: String(safeYear),
       planned_date: b.planned_date ? String(b.planned_date).slice(0, 10) : "",
       submission_deadline: b.submission_deadline ? String(b.submission_deadline).slice(0, 10) : "",
       review_deadline: b.review_deadline ? String(b.review_deadline).slice(0, 10) : "",
@@ -135,7 +159,7 @@ export default function BulletinManagement({ role }) {
     try {
       const res = await updateBulletinStatus(id, nextStatus);
       setToast(res.message);
-      setSelected(res.bulletin);
+      if (selected?.id === id) setSelected(res.bulletin);
       await loadBulletins();
     } catch (err) {
       alert(err.message);
@@ -430,69 +454,123 @@ export default function BulletinManagement({ role }) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Month</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Month *</label>
                   <Select
                     value={form.pub_month}
                     onChange={(e) => setForm({ ...form, pub_month: e.target.value })}
+                    required
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   >
-                    {months.map((m) => <option key={m} value={m}>{m}</option>)}
+                    {(() => {
+                      const { currentYear, currentMonthIdx } = getCurrentYearAndMonth();
+                      const selectedYear = Number(form.pub_year) || currentYear;
+                      const allowedMonths =
+                        selectedYear <= currentYear ? months.slice(currentMonthIdx) : months;
+                      return allowedMonths.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ));
+                    })()}
                   </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Year *</label>
-                  <input
-                    type="number"
-                    value={form.pub_year}
-                    onChange={(e) => setForm({ ...form, pub_year: e.target.value })}
+                  <Select
+                    value={String(form.pub_year || getCurrentYearAndMonth().currentYear)}
+                    onChange={(e) => {
+                      const { currentYear, currentMonthIdx } = getCurrentYearAndMonth();
+                      const nextYear = Number(e.target.value);
+                      const currMonthPos = months.indexOf(form.pub_month);
+                      const nextMonth =
+                        nextYear === currentYear && currMonthPos < currentMonthIdx
+                          ? months[currentMonthIdx]
+                          : form.pub_month;
+                      setForm({ ...form, pub_year: e.target.value, pub_month: nextMonth });
+                    }}
                     required
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                  />
+                  >
+                    {(() => {
+                      const { currentYear } = getCurrentYearAndMonth();
+                      return Array.from({ length: 11 }, (_, idx) => String(currentYear + idx)).map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ));
+                    })()}
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={form.submission_deadline}
+                    min={getTodayDateString()}
                     onChange={(e) => setForm({ ...form, submission_deadline: e.target.value })}
+                    placeholder="Select submission deadline"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Review Deadline *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={form.review_deadline}
+                    min={
+                      form.submission_deadline && form.submission_deadline > getTodayDateString()
+                        ? form.submission_deadline
+                        : getTodayDateString()
+                    }
                     onChange={(e) => setForm({ ...form, review_deadline: e.target.value })}
+                    placeholder="Select review deadline"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Planned Publication *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={form.planned_date}
+                    min={
+                      form.review_deadline && form.review_deadline > getTodayDateString()
+                        ? form.review_deadline
+                        : form.submission_deadline && form.submission_deadline > getTodayDateString()
+                          ? form.submission_deadline
+                          : getTodayDateString()
+                    }
                     onChange={(e) => setForm({ ...form, planned_date: e.target.value })}
+                    placeholder="Select planned publication date"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Editor-in-Chief *</label>
-                  <input
+                  <Select
                     value={form.chief_name}
                     onChange={(e) => setForm({ ...form, chief_name: e.target.value })}
                     required
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                  />
+                  >
+                    <option value="">
+                      {chiefNames.length === 0 ? "No Editor-in-Chief users found" : "Select Editor-in-Chief"}
+                    </option>
+                    {(() => {
+                      const opts =
+                        editingId && form.chief_name && !chiefNames.includes(form.chief_name)
+                          ? [...chiefNames, form.chief_name]
+                          : chiefNames;
+                      return opts.map((fullName) => (
+                        <option key={fullName} value={fullName}>
+                          {fullName}
+                        </option>
+                      ));
+                    })()}
+                  </Select>
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Cover Message</label>
                   <input
                     value={form.cover_message}
                     onChange={(e) => setForm({ ...form, cover_message: e.target.value })}
+                    placeholder="Enter cover message (optional)"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
