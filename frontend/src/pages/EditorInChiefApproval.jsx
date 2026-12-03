@@ -6,6 +6,7 @@ import {
   transitionArticle,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
+import LinkText from "../components/LinkText";
 import SafeHtml from "../components/SafeHtml";
 import { hasRole } from "../utils/rbac";
 
@@ -99,7 +100,7 @@ export default function EditorInChiefApproval({ role }) {
     <div className="space-y-6 pb-8">
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
-          Uday Sir · Final Editorial Acceptance
+          Final Editorial Acceptance
         </p>
         <h1 className="text-3xl font-bold text-[#10283f]">Editor-in-Chief Approval</h1>
         <p className="mt-1 text-sm text-slate-500">
@@ -168,14 +169,14 @@ export default function EditorInChiefApproval({ role }) {
               </div>
               <div className="rounded-xl border-l-4 border-[#087f83] bg-slate-50 p-4 text-sm">
                 <p className="text-xs font-bold uppercase text-slate-500">Abstract</p>
-                <p className="mt-1 text-slate-700">{current.abstract}</p>
+                <p className="mt-1 text-slate-700"><LinkText text={current.abstract} /></p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-700">
                 <SafeHtml html={current.content} />
               </div>
               <div>
                 <p className="text-xs font-bold uppercase text-slate-500">References</p>
-                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{current.reference_list}</p>
+                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600"><LinkText text={current.reference_list} /></p>
               </div>
             </div>
           )}

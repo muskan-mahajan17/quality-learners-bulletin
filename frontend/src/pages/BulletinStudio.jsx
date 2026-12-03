@@ -10,6 +10,8 @@ import {
   submitBulletinProof,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
 
@@ -450,8 +452,8 @@ export default function BulletinStudio({ role, onNavigate }) {
                       <h3 className="font-serif text-xl font-bold border-b border-amber-500/60 pb-1.5">
                         {s.title}
                       </h3>
-                      {s.intro && <p className="mt-3 italic text-sm opacity-85">{s.intro}</p>}
-                      {s.text && <p className="mt-3 whitespace-pre-wrap text-sm">{s.text}</p>}
+                      {s.intro && <p className="mt-3 italic text-sm opacity-85"><LinkText text={s.intro} /></p>}
+                      {s.text && <p className="mt-3 whitespace-pre-wrap text-sm"><LinkText text={s.text} /></p>}
                       {(s.items || []).length > 0 && (
                         <div className="mt-4 space-y-2">
                           {s.items.map((item, i) => (
@@ -497,7 +499,8 @@ export default function BulletinStudio({ role, onNavigate }) {
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-600">Section Introduction</label>
-                    <textarea
+                    <LinkInput
+                      multiline
                       rows={2}
                       disabled={!canEdit}
                       value={activeSection.intro || ""}
@@ -507,7 +510,8 @@ export default function BulletinStudio({ role, onNavigate }) {
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-600">Static Content</label>
-                    <textarea
+                    <LinkInput
+                      multiline
                       rows={4}
                       disabled={!canEdit}
                       value={activeSection.text || ""}

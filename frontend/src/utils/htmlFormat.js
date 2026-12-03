@@ -1,4 +1,5 @@
 // Safe HTML formatting, sanitization, and plain-text fallback helpers
+import { splitTextWithLinks } from "./linkUtils";
 
 const ALLOWED_TAGS = new Set([
   "P",
@@ -33,7 +34,7 @@ const ALLOWED_TAGS = new Set([
 const STRIP_WITH_CONTENT = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "SVG"]);
 const HTML_TAG_REGEX = /<\/?[a-z][\s\S]*>/i;
 
-function escapeHtml(text) {
+export function escapeHtml(text) {
   return String(text || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -57,9 +58,29 @@ function isSafeImageSrc(src) {
   );
 }
 
-function sanitizeNode(node, doc) {
+function sanitizeNode(node, doc, insideSkipTag = false) {
   if (node.nodeType === Node.TEXT_NODE) {
-    return doc.createTextNode(node.textContent || "");
+    const rawText = node.textContent || "";
+    if (!insideSkipTag) {
+      const segments = splitTextWithLinks(rawText);
+      if (segments.some((s) => s.type === "link")) {
+        const frag = doc.createDocumentFragment();
+        for (const seg of segments) {
+          if (seg.type === "link") {
+            const a = doc.createElement("a");
+            a.setAttribute("href", seg.href);
+            a.setAttribute("target", "_blank");
+            a.setAttribute("rel", "noopener noreferrer");
+            a.textContent = seg.value;
+            frag.appendChild(a);
+          } else {
+            frag.appendChild(doc.createTextNode(seg.value));
+          }
+        }
+        return frag;
+      }
+    }
+    return doc.createTextNode(rawText);
   }
   if (node.nodeType !== Node.ELEMENT_NODE) {
     return null;
@@ -70,9 +91,10 @@ function sanitizeNode(node, doc) {
     return null;
   }
 
+  const nextSkip = insideSkipTag || tag === "A" || tag === "CODE" || tag === "PRE";
   const children = [];
   for (const child of Array.from(node.childNodes)) {
-    const cleanChild = sanitizeNode(child, doc);
+    const cleanChild = sanitizeNode(child, doc, nextSkip);
     if (cleanChild) children.push(cleanChild);
   }
 
@@ -131,9 +153,17 @@ export function sanitizeHtml(rawHtml) {
 export function plainTextToHtml(text) {
   const normalized = String(text || "").replace(/\r\n/g, "\n").trim();
   if (!normalized) return "";
+  const formatLine = (line) =>
+    splitTextWithLinks(line)
+      .map((seg) =>
+        seg.type === "link"
+          ? `<a href="${escapeHtml(seg.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(seg.value)}</a>`
+          : escapeHtml(seg.value)
+      )
+      .join("");
   return normalized
     .split(/\n{2,}/)
-    .map((para) => `<p>${escapeHtml(para).replace(/\n/g, "<br>")}</p>`)
+    .map((para) => `<p>${para.split("\n").map(formatLine).join("<br>")}</p>`)
     .join("");
 }
 

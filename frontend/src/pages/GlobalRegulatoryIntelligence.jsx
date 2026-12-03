@@ -7,7 +7,10 @@ import {
   verifyRegulatory,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import { hasRole } from "../utils/rbac";
+import { normalizeLinkUrl } from "../utils/linkUtils";
 import Select from "../components/Select";
 import DateInput, { getTodayDateString } from "../components/DateInput";
 
@@ -198,11 +201,16 @@ export default function GlobalRegulatoryIntelligence({ role }) {
             </div>
 
             <div className="mt-4 space-y-3 text-sm">
-              <p><strong>Key Observations:</strong> {selected.summary_observations}</p>
+              <p><strong>Key Observations:</strong> <LinkText text={selected.summary_observations} /></p>
               {selected.source_url && (
                 <p>
                   <strong>Source URL:</strong>{" "}
-                  <a href={selected.source_url} target="_blank" rel="noreferrer" className="text-[#087f83] underline">
+                  <a
+                    href={normalizeLinkUrl(selected.source_url) || selected.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-blue-600 underline decoration-blue-400 hover:text-blue-800 break-all"
+                  >
                     {selected.source_url}
                   </a>
                 </p>
@@ -277,7 +285,7 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Source Document URL</label>
-                  <input
+                  <LinkInput
                     type="url"
                     placeholder="https://..."
                     value={form.source_url}
@@ -287,7 +295,8 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Key Observations from Warning Letter *</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={4}
                     required
                     placeholder="Summarize key warning letter observations..."

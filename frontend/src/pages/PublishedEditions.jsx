@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getPublishedEditions } from "../services/api";
 import SafeHtml from "../components/SafeHtml";
+import LinkText from "../components/LinkText";
 import Select from "../components/Select";
 
 export default function PublishedEditions() {
@@ -176,8 +177,8 @@ export default function PublishedEditions() {
                       <span>{selected.ref_code || `Edition v${selected.edition_number}`}</span>
                     </div>
                     <h2 className="font-serif text-2xl font-bold text-[#10283f]">{sec.title}</h2>
-                    {sec.content && <p className="mt-3 whitespace-pre-wrap text-sm">{sec.content}</p>}
-                    {sec.text && <p className="mt-3 whitespace-pre-wrap text-sm">{sec.text}</p>}
+                    {sec.content && <p className="mt-3 whitespace-pre-wrap text-sm"><LinkText text={sec.content} /></p>}
+                    {sec.text && <p className="mt-3 whitespace-pre-wrap text-sm"><LinkText text={sec.text} /></p>}
                     {(sec.resolvedItems || sec.items || []).map((entry, i) => {
                       const r = entry.record || entry;
                       return (

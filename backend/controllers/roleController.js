@@ -1,6 +1,7 @@
 
 const Role = require("../models/Role");
 const User = require("../models/User");
+const { normalizeRoles } = require("../utils/rbac");
 
 // Create a new role
 const createRole = async (req, res) => {
@@ -216,25 +217,26 @@ const getMyPermissions = async (req, res) => {
     }
 
     const roles = await Role.getAll();
+    const userRoleNames = normalizeRoles(user.roles?.length ? user.roles : user.role);
 
-    const userRole = roles.find(
-      (item) => item.role_name === user.role
-    );
+    const matchedRoles = roles.filter((item) => userRoleNames.includes(item.role_name));
 
-    if (!userRole) {
+    if (!matchedRoles.length) {
       return res.status(404).json({
         success: false,
         message: "Role not found",
       });
     }
 
-    const permissionIds = await Role.getAssignedPermissions(
-      userRole.id
-    );
+    const permissionSet = new Set();
+    for (const r of matchedRoles) {
+      const ids = await Role.getAssignedPermissions(r.id);
+      for (const pid of ids || []) permissionSet.add(pid);
+    }
 
     return res.status(200).json({
       success: true,
-      permissionIds,
+      permissionIds: Array.from(permissionSet),
     });
   } catch (error) {
     console.error("Get My Permissions Error:", error.message);

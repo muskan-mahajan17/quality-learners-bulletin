@@ -8,6 +8,8 @@ import {
   reviewContentRecord,
 } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import Select from "../components/Select";
 
 const contentTypes = [
@@ -71,8 +73,17 @@ export default function ContentLibrary({ role }) {
 
   const handleCreateRecord = async (e) => {
     e.preventDefault();
+    if (!form.title.trim() || !form.source_info.trim() || !form.body.trim()) {
+      alert("Title, Source / Reference Information, and Content Body are required.");
+      return;
+    }
     try {
-      const res = await createContentRecord(form);
+      const res = await createContentRecord({
+        ...form,
+        title: form.title.trim(),
+        source_info: form.source_info.trim(),
+        body: form.body.trim(),
+      });
       setToast(res.message);
       setShowCreate(false);
       setForm({ bulletin_id: "", content_type: contentTypes[0], title: "", source_info: "", body: "" });
@@ -205,6 +216,11 @@ export default function ContentLibrary({ role }) {
                     <td className="px-4 py-3">
                       <p className="font-bold text-[#10283f]">{r.title}</p>
                       <p className="font-mono text-xs text-slate-400">{r.ref_code}</p>
+                      {r.source_info && (
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          <LinkText text={r.source_info} />
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{r.content_type}</td>
                     <td className="px-4 py-3 text-slate-600">{r.bulletin_ref || "Unlinked"}</td>
@@ -317,9 +333,10 @@ export default function ContentLibrary({ role }) {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Source / Reference Information</label>
-                <input
-                  placeholder="e.g. BLQ-005 §1 or reference citation"
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Source / Reference Information *</label>
+                <LinkInput
+                  required
+                  placeholder="e.g. BLQ-005 §1 or https://..."
                   value={form.source_info}
                   onChange={(e) => setForm({ ...form, source_info: e.target.value })}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -327,7 +344,8 @@ export default function ContentLibrary({ role }) {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Content Body *</label>
-                <textarea
+                <LinkInput
+                  multiline
                   rows={4}
                   required
                   placeholder="Write content body..."

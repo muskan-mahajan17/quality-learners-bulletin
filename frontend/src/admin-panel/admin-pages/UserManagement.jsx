@@ -47,9 +47,35 @@ function MultiRoleSelector({ roles, selectedRoles, onChange }) {
   );
   const cleanSelected = normalizeRoles(selectedRoles);
   const unlockedModules = getUnlockedModules(cleanSelected);
+  const allCanonicalSelected = CANONICAL_ROLES.every((r) => cleanSelected.includes(r));
 
   return (
     <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-slate-500">
+          {cleanSelected.length} of {roleOptions.length} roles selected
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onChange([...CANONICAL_ROLES])}
+            disabled={allCanonicalSelected}
+            className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-[#087f83] transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Select All Roles
+          </button>
+          {cleanSelected.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       <MultiSelect
         options={roleOptions}
         value={cleanSelected}

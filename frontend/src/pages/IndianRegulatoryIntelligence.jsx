@@ -8,6 +8,8 @@ import {
   verifyRegulatory,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
 import DateInput, { getTodayDateString } from "../components/DateInput";
@@ -224,9 +226,9 @@ export default function IndianRegulatoryIntelligence({ role }) {
             </div>
 
             <div className="mt-4 space-y-3 text-sm">
-              <p><strong>Decision / Recommendation:</strong> {selected.summary_observations}</p>
-              {selected.source_ref && <p><strong>Source Reference:</strong> {selected.source_ref}</p>}
-              {selected.previous_ref && <p><strong>Previous Issue Reference:</strong> {selected.previous_ref}</p>}
+              <p><strong>Decision / Recommendation:</strong> <LinkText text={selected.summary_observations} /></p>
+              {selected.source_ref && <p><strong>Source Reference:</strong> <LinkText text={selected.source_ref} /></p>}
+              {selected.previous_ref && <p><strong>Previous Issue Reference:</strong> <LinkText text={selected.previous_ref} /></p>}
             </div>
           </div>
         </div>
@@ -293,8 +295,8 @@ export default function IndianRegulatoryIntelligence({ role }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Source Reference</label>
-                  <input
-                    placeholder="e.g. Gazette notification or BLQ §8.1"
+                  <LinkInput
+                    placeholder="e.g. Gazette notification or https://..."
                     value={form.source_ref}
                     onChange={(e) => setForm({ ...form, source_ref: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -302,7 +304,8 @@ export default function IndianRegulatoryIntelligence({ role }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Decision or Recommendation *</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={4}
                     required
                     placeholder="Describe regulatory decision or recommendation..."

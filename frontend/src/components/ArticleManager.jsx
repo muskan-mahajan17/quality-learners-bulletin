@@ -9,11 +9,14 @@ import {
   updateArticle,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import RichTextEditor from "../components/RichTextEditor";
 import SafeHtml from "../components/SafeHtml";
 import Select from "./Select";
 import { hasRole } from "../utils/rbac";
 import { stripHtmlText } from "../utils/htmlFormat";
+import { exportArticlePdf } from "../utils/articlePdf";
 
 const categoryOptions = [
   "Featured Technical Article",
@@ -437,6 +440,16 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => exportArticlePdf(selectedArticle)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#10283f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#193b5c]"
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Download / Save PDF
+              </button>
               {canAuthor && ["Draft", "Revision Requested", "Deferred"].includes(selectedArticle.status) && (
                 <button
                   type="button"
@@ -484,7 +497,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
               {selectedArticle.abstract && (
                 <div className="rounded-xl border-l-4 border-[#087f83] bg-slate-50 p-4">
                   <p className="text-xs font-bold uppercase text-slate-500">Abstract</p>
-                  <p className="mt-1 text-slate-700">{selectedArticle.abstract}</p>
+                  <p className="mt-1 text-slate-700"><LinkText text={selectedArticle.abstract} /></p>
                 </div>
               )}
               <div>
@@ -496,7 +509,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
               {selectedArticle.reference_list && (
                 <div>
                   <p className="text-xs font-bold uppercase text-slate-500">References</p>
-                  <p className="mt-1 whitespace-pre-wrap text-slate-700">{selectedArticle.reference_list}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selectedArticle.reference_list} /></p>
                 </div>
               )}
 
@@ -535,7 +548,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                             {c.is_resolved ? "Resolved" : "Open"}
                           </span>
                         </div>
-                        <p className="mt-1 text-slate-700">{c.comment_text}</p>
+                        <p className="mt-1 text-slate-700"><LinkText text={c.comment_text} /></p>
                       </div>
                     ))}
                   </div>
@@ -660,7 +673,8 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Abstract *</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={3}
                     value={form.abstract}
                     onChange={(e) => setForm({ ...form, abstract: e.target.value })}
@@ -680,7 +694,8 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">References *</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={3}
                     value={form.reference_list}
                     onChange={(e) => setForm({ ...form, reference_list: e.target.value })}
@@ -690,7 +705,7 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Conflict of Interest Details *</label>
-                  <input
+                  <LinkInput
                     value={form.coi_details}
                     onChange={(e) => setForm({ ...form, coi_details: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"

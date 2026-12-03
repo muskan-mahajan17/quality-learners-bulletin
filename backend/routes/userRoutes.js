@@ -18,10 +18,13 @@ router.get(
   authorizeRoles(
     "System Administrator",
     "Editorial Coordinator",
+    "Contributor / Author",
     "Section Editor",
     "Technical Reviewer",
     "Fact Checker",
-    "Editor-in-Chief"
+    "Editor-in-Chief",
+    "Graphics & Design Editor",
+    "Final Publication Approver"
   ),
   getAllUsers
 );

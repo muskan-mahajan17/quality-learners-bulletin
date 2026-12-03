@@ -227,7 +227,12 @@ function AdminLayout() {
               </div>
             </div>
           ) : activePage === "system-settings" ? (
-            <SettingsDataManagement theme={theme} onThemeChange={setTheme} role={user?.role} user={user} />
+            <SettingsDataManagement
+              theme={theme}
+              onThemeChange={setTheme}
+              role={user?.roles?.length ? user.roles : user?.role}
+              user={user}
+            />
           ) : (
             <AdminDashboard setActivePage={setActivePage} />
           )}

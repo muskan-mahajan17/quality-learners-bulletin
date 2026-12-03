@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { looksLikeHtml, plainTextToHtml, sanitizeHtml, stripHtmlText, toDisplayHtml } from "../utils/htmlFormat";
+import { normalizeLinkUrl, openExternalUrl, splitTextWithLinks } from "../utils/linkUtils";
+import LinkInput from "./LinkInput";
 
 /**
  * Article Body formatting editor with only the requested controls:
@@ -38,6 +40,91 @@ export default function RichTextEditor({
     const clean = sanitizeHtml(rawHtml);
     lastHtmlRef.current = clean;
     onChange(clean);
+  };
+
+  const linkifyNodeBeforeSpace = () => {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed || !editorRef.current) return false;
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return false;
+    if (node.parentElement?.closest("a, code, pre")) return false;
+
+    const offset = range.startOffset;
+    const beforeCaret = (node.textContent || "").slice(0, offset);
+    const afterCaret = (node.textContent || "").slice(offset);
+    const match = beforeCaret.match(/((?:https?:\/\/|www\.)[^\s<>"'`]+)$/i);
+    if (!match) return false;
+
+    const segs = splitTextWithLinks(match[1]);
+    const linkSeg = segs.find((s) => s.type === "link");
+    if (!linkSeg) return false;
+
+    const prefix = beforeCaret.slice(0, beforeCaret.length - match[1].length);
+    const parent = node.parentNode;
+    if (!parent) return false;
+
+    const frag = document.createDocumentFragment();
+    if (prefix) frag.appendChild(document.createTextNode(prefix));
+    const anchor = document.createElement("a");
+    anchor.setAttribute("href", linkSeg.href);
+    anchor.setAttribute("target", "_blank");
+    anchor.setAttribute("rel", "noopener noreferrer");
+    anchor.textContent = linkSeg.value;
+    frag.appendChild(anchor);
+    const trailing = match[1].slice(linkSeg.value.length);
+    const spaceNode = document.createTextNode(`${trailing}\u00A0${afterCaret}`);
+    frag.appendChild(spaceNode);
+
+    parent.replaceChild(frag, node);
+    const nextRange = document.createRange();
+    nextRange.setStart(spaceNode, trailing.length + 1);
+    nextRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(nextRange);
+    emitHtml(editorRef.current.innerHTML);
+    return true;
+  };
+
+  const handleEditorKeyDown = (e) => {
+    if (plainMode) return;
+    if (e.key === " ") {
+      if (linkifyNodeBeforeSpace()) {
+        e.preventDefault();
+      }
+    }
+  };
+
+  const handleEditorBlur = (e) => {
+    const clean = sanitizeHtml(e.currentTarget.innerHTML);
+    if (e.currentTarget.innerHTML !== clean) {
+      e.currentTarget.innerHTML = clean;
+    }
+    lastHtmlRef.current = clean;
+    onChange(clean);
+  };
+
+  const handleEditorPaste = () => {
+    setTimeout(() => {
+      if (!editorRef.current) return;
+      const clean = sanitizeHtml(editorRef.current.innerHTML);
+      if (editorRef.current.innerHTML !== clean) {
+        editorRef.current.innerHTML = clean;
+      }
+      lastHtmlRef.current = clean;
+      onChange(clean);
+    }, 0);
+  };
+
+  const handleEditorClick = (e) => {
+    const anchor = e.target?.closest?.("a");
+    if (anchor && editorRef.current?.contains(anchor)) {
+      const href = normalizeLinkUrl(anchor.getAttribute("href"));
+      if (href) {
+        e.preventDefault();
+        openExternalUrl(href);
+      }
+    }
   };
 
   const saveSelection = () => {
@@ -242,13 +329,15 @@ export default function RichTextEditor({
       {/* Inline Image picker / URL panel */}
       {showImageBar && !plainMode && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-teal-50/60 px-3 py-2 text-xs">
-          <input
-            type="text"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="Paste image URL (https://...)"
-            className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-          />
+          <div className="min-w-[200px] flex-1">
+            <LinkInput
+              type="text"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="Paste image URL (https://...)"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            />
+          </div>
           <input
             type="text"
             value={imageAlt}
@@ -290,7 +379,8 @@ export default function RichTextEditor({
 
       {/* Editing area */}
       {plainMode ? (
-        <textarea
+        <LinkInput
+          multiline
           rows={10}
           value={plainDraft}
           onChange={(e) => {
@@ -310,7 +400,10 @@ export default function RichTextEditor({
           suppressContentEditableWarning
           data-placeholder={placeholder}
           onInput={(e) => emitHtml(e.currentTarget.innerHTML)}
-          onBlur={(e) => emitHtml(e.currentTarget.innerHTML)}
+          onKeyDown={handleEditorKeyDown}
+          onPaste={handleEditorPaste}
+          onBlur={handleEditorBlur}
+          onClick={handleEditorClick}
           style={{ minHeight }}
           className="ql-rich ql-editor-surface max-h-[420px] overflow-y-auto px-4 py-3 text-sm text-slate-800 focus:outline-none"
         />

@@ -33,8 +33,11 @@ const getContentLibrary = async (req, res) => {
 const createContentRecord = async (req, res) => {
   try {
     const { bulletin_id, content_type, title, owner_name, source_info, body } = req.body;
-    if (!content_type || !title || !body) {
-      return res.status(400).json({ success: false, message: "Content type, title, and body are required." });
+    if (!content_type || !String(title || "").trim() || !String(source_info || "").trim() || !String(body || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Content type, title, source/reference information, and body are required.",
+      });
     }
     const [cnt] = await pool.execute("SELECT COUNT(*) AS c FROM content_library");
     const refCode = `CNT-${String(Number(cnt[0].c) + 1).padStart(3, "0")}`;
@@ -42,7 +45,7 @@ const createContentRecord = async (req, res) => {
     const [resInsert] = await pool.execute(
       `INSERT INTO content_library (ref_code, bulletin_id, content_type, title, owner_name, source_info, body, status, history_json, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'Draft', ?, ?)`,
-      [refCode, bulletin_id || null, content_type, title.trim(), owner_name || req.user.fullName, source_info || null, body, JSON.stringify(history), req.user.id]
+      [refCode, bulletin_id || null, content_type, String(title).trim(), owner_name || req.user.fullName, String(source_info).trim(), String(body).trim(), JSON.stringify(history), req.user.id]
     );
     const [rows] = await pool.execute("SELECT * FROM content_library WHERE id = ?", [resInsert.insertId]);
     return res.status(201).json({ success: true, message: "Content record saved.", record: rows[0] });

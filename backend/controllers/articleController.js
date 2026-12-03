@@ -650,7 +650,7 @@ const addEditorialComment = async (req, res) => {
     if (!rows.length) return res.status(404).json({ success: false, message: "Article not found." });
     const article = rows[0];
 
-    const roleLabel = (req.user.roles?.length ? req.user.roles.join(", ") : req.user.canonicalRole);
+    const roleLabel = (req.user.roles?.length ? req.user.roles.join(", ") : req.user.canonicalRole || "User").slice(0, 98);
     await pool.execute(
       `INSERT INTO editorial_comments (article_id, version_number, section_name, quoted_text, comment_text, author_user_id, author_name, author_role)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { callAction, createCall, getBulletins, getCalls, getStaffUsers } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import Select from "../components/Select";
 import DateInput, { getTodayDateString } from "../components/DateInput";
 
@@ -275,7 +277,7 @@ export default function CallForArticles({ role, onNavigate }) {
             <div className="mt-5 space-y-3 text-sm">
               <div>
                 <p className="text-xs font-bold uppercase text-slate-400">Guidelines</p>
-                <p className="mt-1 text-slate-700">{selectedCall.guidelines}</p>
+                <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selectedCall.guidelines} /></p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-slate-200 p-3">
@@ -352,7 +354,8 @@ export default function CallForArticles({ role, onNavigate }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Guidelines *</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={3}
                     value={form.guidelines}
                     onChange={(e) => setForm({ ...form, guidelines: e.target.value })}

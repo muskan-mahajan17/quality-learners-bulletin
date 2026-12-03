@@ -10,9 +10,10 @@ import {
   updateArticleChecklist,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
+import LinkText from "../components/LinkText";
 import SafeHtml from "../components/SafeHtml";
 import Select from "../components/Select";
-import { getUserRoles, hasRole } from "../utils/rbac";
+import { formatRoleList, getUserRoles, hasRole } from "../utils/rbac";
 
 const CHECK_LABELS = [
   "Formatting checked",
@@ -54,7 +55,7 @@ export default function EditorialReviewDesk({ role }) {
   const [checkNotes, setCheckNotes] = useState("");
 
   const [showCommentModal, setShowCommentModal] = useState(false);
-  const [commentForm, setCommentForm] = useState({ section_name: "Main article body", quoted_text: "", comment_text: "" });
+  const [commentForm, setCommentForm] = useState({ section_name: "Main article body", comment_text: "" });
 
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assigneeId, setAssigneeId] = useState("");
@@ -120,7 +121,7 @@ export default function EditorialReviewDesk({ role }) {
     try {
       const res = await addArticleComment(current.id, commentForm);
       setToast(res.message);
-      setCommentForm({ section_name: "Main article body", quoted_text: "", comment_text: "" });
+      setCommentForm({ section_name: "Main article body", comment_text: "" });
       setShowCommentModal(false);
       await loadData();
     } catch (err) {
@@ -273,7 +274,7 @@ export default function EditorialReviewDesk({ role }) {
                 {current.abstract && (
                   <div className="rounded-xl border-l-4 border-[#087f83] bg-slate-50 p-4 text-sm">
                     <p className="text-xs font-bold uppercase text-slate-500">Abstract</p>
-                    <p className="mt-1 text-slate-700">{current.abstract}</p>
+                    <p className="mt-1 text-slate-700"><LinkText text={current.abstract} /></p>
                   </div>
                 )}
 
@@ -287,14 +288,14 @@ export default function EditorialReviewDesk({ role }) {
                 {current.reference_list && (
                   <div>
                     <p className="text-xs font-bold uppercase text-slate-500">References</p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{current.reference_list}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600"><LinkText text={current.reference_list} /></p>
                   </div>
                 )}
 
                 {current.coi_details && (
                   <div>
                     <p className="text-xs font-bold uppercase text-slate-500">Conflict of Interest</p>
-                    <p className="mt-1 text-xs text-slate-600">{current.coi_details}</p>
+                    <p className="mt-1 text-xs text-slate-600"><LinkText text={current.coi_details} /></p>
                   </div>
                 )}
 
@@ -332,7 +333,7 @@ export default function EditorialReviewDesk({ role }) {
                   </p>
                   {!canActAtStage && (
                     <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                      Stage owned by: {rule?.roles.join(" / ")}. Your role ({role}) is view-only here.
+                      Stage owned by: {rule?.roles.join(" / ")}. Your role ({formatRoleList(role) || "-"}) is view-only here.
                     </p>
                   )}
                 </div>
@@ -465,7 +466,7 @@ export default function EditorialReviewDesk({ role }) {
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-slate-600">{c.comment_text}</p>
+                        <p className="mt-1 text-slate-600"><LinkText text={c.comment_text} /></p>
                         <p className="mt-1 text-[10px] text-slate-400">{c.author_name} · {c.author_role}</p>
                       </div>
                     ))}
@@ -532,13 +533,6 @@ export default function EditorialReviewDesk({ role }) {
                   <option key={s} value={s}>{s}</option>
                 ))}
               </Select>
-              <textarea
-                rows={2}
-                placeholder="Quoted text (optional)"
-                value={commentForm.quoted_text}
-                onChange={(e) => setCommentForm({ ...commentForm, quoted_text: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
               <textarea
                 rows={3}
                 required

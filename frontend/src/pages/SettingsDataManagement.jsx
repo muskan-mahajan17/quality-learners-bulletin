@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { exportSystemBackup, getSystemSettings, updateSystemSettings } from "../services/api";
-import { isAdminRole } from "../utils/rbac";
+import { formatRoleList, isAdminRole } from "../utils/rbac";
 
 export default function SettingsDataManagement({ theme = "light", onThemeChange, role, user }) {
   const isAdmin = isAdminRole(role);
@@ -88,7 +88,7 @@ export default function SettingsDataManagement({ theme = "light", onThemeChange,
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs space-y-1">
             <p><strong>Signed-in User:</strong> {user?.fullName || user?.username}</p>
             <p><strong>Username:</strong> @{user?.username}</p>
-            <p><strong>Assigned Role:</strong> {role}</p>
+            <p><strong>Assigned Role(s):</strong> {formatRoleList(user || role) || "-"}</p>
           </div>
         </section>
 

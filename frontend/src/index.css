@@ -194,8 +194,13 @@ body {
 }
 
 .ql-rich a {
-  color: #087f83;
+  color: #2563eb;
   text-decoration: underline;
+  cursor: pointer;
+}
+
+.ql-rich a:hover {
+  color: #1d4ed8;
 }
 
 .ql-rich table {

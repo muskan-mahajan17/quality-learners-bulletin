@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createSession, getBulletins, getDirectory, getSessions, reviewSession } from "../services/api";
 import { hasRole } from "../utils/rbac";
+import LinkInput from "../components/LinkInput";
+import LinkText from "../components/LinkText";
 import Select from "../components/Select";
 import DateInput, { getTodayDateString } from "../components/DateInput";
 
@@ -160,10 +162,10 @@ export default function SundayLearningJourney({ role }) {
               )}
             </div>
             <div className="mt-4 space-y-3 text-sm">
-              <p><strong>Summary:</strong> {selected.summary}</p>
-              {selected.key_message && <p><strong>Key Message:</strong> {selected.key_message}</p>}
-              {selected.learnings && <p><strong>Key Learnings:</strong> {selected.learnings}</p>}
-              {selected.source_info && <p><strong>Supporting References:</strong> {selected.source_info}</p>}
+              <p><strong>Summary:</strong> <LinkText text={selected.summary} /></p>
+              {selected.key_message && <p><strong>Key Message:</strong> <LinkText text={selected.key_message} /></p>}
+              {selected.learnings && <p><strong>Key Learnings:</strong> <LinkText text={selected.learnings} /></p>}
+              {selected.source_info && <p><strong>Supporting References:</strong> <LinkText text={selected.source_info} /></p>}
             </div>
           </div>
         </div>
@@ -233,7 +235,8 @@ export default function SundayLearningJourney({ role }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Session Summary *</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={4}
                     required
                     placeholder="Write session summary..."
@@ -244,7 +247,8 @@ export default function SundayLearningJourney({ role }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Key Learnings</label>
-                  <textarea
+                  <LinkInput
+                    multiline
                     rows={2}
                     placeholder="Enter key takeaways (optional)"
                     value={form.learnings}
@@ -254,8 +258,8 @@ export default function SundayLearningJourney({ role }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Supporting References</label>
-                  <input
-                    placeholder="Enter supporting references or source citation"
+                  <LinkInput
+                    placeholder="Enter supporting references or URL (https://...)"
                     value={form.source_info}
                     onChange={(e) => setForm({ ...form, source_info: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
