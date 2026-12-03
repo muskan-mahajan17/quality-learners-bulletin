@@ -1,30 +1,28 @@
-import { useEffect, useState } from "react";
-import { createDirectoryMember, getDirectory, updateDirectoryMember } from "../services/api";
-import { hasRole } from "../utils/rbac";
+import { useEffect, useMemo, useState } from "react";
+import { getStaffUsers } from "../services/api";
+import { hasRole, normalizeRoles } from "../utils/rbac";
 import Select from "../components/Select";
 
-export default function ContributorEditorialDirectory({ role }) {
-  const canManage = hasRole(role, "System Administrator", "Editorial Coordinator");
+const DIRECTORY_ROLES = ["Contributor / Author", "Editor-in-Chief"];
+
+export default function ContributorEditorialDirectory() {
   const [members, setMembers] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({
-    full_name: "",
-    designation: "",
-    organization: "",
-    specialization: "",
-    email: "",
-    editorial_role: "Contributor / Author",
-    status: "Active",
-  });
+  const [roleFilter, setRoleFilter] = useState("All");
 
   const loadData = async () => {
     try {
-      const res = await getDirectory();
-      setMembers(res.members || []);
+      setLoading(true);
+      const res = await getStaffUsers();
+      const filtered = (res.users || []).filter((u) =>
+        hasRole(u, ...DIRECTORY_ROLES)
+      );
+      setMembers(filtered);
     } catch {
-      // ignore
+      setMembers([]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -32,131 +30,123 @@ export default function ContributorEditorialDirectory({ role }) {
     loadData();
   }, []);
 
-  const filtered = members.filter((m) =>
-    `${m.ref_code} ${m.full_name} ${m.organization || ""} ${m.editorial_role || ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    try {
-      if (editing) await updateDirectoryMember(editing.id, form);
-      else await createDirectoryMember(form);
-      setShowForm(false);
-      setEditing(null);
-      await loadData();
-    } catch (err) {
-      alert(err.message);
-    }
-  };
+  const visibleMembers = useMemo(() => {
+    return members.filter((m) => {
+      const userRoles = normalizeRoles(m.roles?.length ? m.roles : m.role);
+      const matchesRole =
+        roleFilter === "All" || userRoles.includes(roleFilter);
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        `${m.full_name || ""} ${m.username || ""} ${m.email || ""} ${userRoles.join(" ")}`
+          .toLowerCase()
+          .includes(q);
+      return matchesRole && matchesSearch;
+    });
+  }, [members, roleFilter, search]);
 
   return (
     <div className="space-y-6 pb-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#087f83]">
-            Authors, Speakers & Editorial Board
+            Authors &amp; Editor-in-Chief
           </p>
-          <h1 className="text-3xl font-bold text-[#10283f]">Contributor & Editorial Directory</h1>
+          <h1 className="text-3xl font-bold text-[#10283f]">
+            Contributor &amp; Editorial Directory
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Directory of users assigned the Contributor / Author or Editor-in-Chief role.
+          </p>
         </div>
-        <button
-          type="button"
-          disabled={!canManage}
-          onClick={() => {
-            setEditing(null);
-            setForm({ full_name: "", designation: "", organization: "", specialization: "", email: "", editorial_role: "Contributor / Author", status: "Active" });
-            setShowForm(true);
-          }}
-          className="rounded-xl bg-[#087f83] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-45"
-        >
-          + Add Member
-        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <input
-          type="search"
-          placeholder="Search directory..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="mb-4 w-full max-w-sm rounded-xl border border-slate-300 px-4 py-2 text-sm"
-        />
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            placeholder="Search by full name, username or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full max-w-sm rounded-xl border border-slate-300 px-4 py-2 text-sm"
+          />
+          <Select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+          >
+            <option value="All">All (Authors &amp; EIC)</option>
+            <option value="Contributor / Author">Contributor / Author</option>
+            <option value="Editor-in-Chief">Editor-in-Chief</option>
+          </Select>
+        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">Organization</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((m) => (
-                <tr key={m.id}>
-                  <td className="px-4 py-3">
-                    <p className="font-bold text-[#10283f]">{m.full_name}</p>
-                    <p className="font-mono text-xs text-slate-400">{m.ref_code} · {m.email || "—"}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{m.organization || "—"}</td>
-                  <td className="px-4 py-3 text-slate-600">{m.editorial_role || "—"}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800">{m.status}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      disabled={!canManage}
-                      onClick={() => {
-                        setEditing(m);
-                        setForm({
-                          full_name: m.full_name,
-                          designation: m.designation || "",
-                          organization: m.organization || "",
-                          specialization: m.specialization || "",
-                          email: m.email || "",
-                          editorial_role: m.editorial_role || "",
-                          status: m.status,
-                        });
-                        setShowForm(true);
-                      }}
-                      className="text-xs font-semibold text-[#087f83] disabled:opacity-45"
-                    >
-                      Edit
-                    </button>
-                  </td>
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-400">Loading directory...</p>
+        ) : visibleMembers.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-400">
+            No Contributor / Author or Editor-in-Chief users found.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Member</th>
+                  <th className="px-4 py-3">Username</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Role(s)</th>
+                  <th className="px-4 py-3">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleMembers.map((m) => {
+                  const directoryRoles = normalizeRoles(
+                    m.roles?.length ? m.roles : m.role
+                  ).filter((r) => DIRECTORY_ROLES.includes(r));
 
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-[#10283f]">{editing ? "Edit Member" : "Add Directory Member"}</h3>
-            <form onSubmit={handleSave} className="mt-4 space-y-3">
-              <input required placeholder="Full Name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <input placeholder="Designation" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <input placeholder="Organization" value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <input type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <input placeholder="Editorial Role" value={form.editorial_role} onChange={(e) => setForm({ ...form, editorial_role: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </Select>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs">Cancel</button>
-                <button type="submit" className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white">Save</button>
-              </div>
-            </form>
+                  return (
+                    <tr key={m.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-bold text-[#10283f]">
+                        {m.full_name}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                        @{m.username}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {m.email || "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {directoryRoles.map((r) => (
+                            <span
+                              key={r}
+                              className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800"
+                            >
+                              {r}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            m.status === "Active"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-orange-50 text-orange-700"
+                          }`}
+                        >
+                          {m.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
