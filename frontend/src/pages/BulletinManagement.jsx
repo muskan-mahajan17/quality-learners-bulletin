@@ -36,6 +36,10 @@ const emptyForm = {
   cover_message: "",
   editorial_theme: "",
   description: "",
+  revision_code: "R01",
+  readership: "",
+  editorial_method: "Learn • Un-Learn • Re-Learn™",
+  disclaimer: "",
 };
 
 const statusOptions = [
@@ -131,6 +135,10 @@ export default function BulletinManagement({ role }) {
       cover_message: b.cover_message || "",
       editorial_theme: b.editorial_theme || "",
       description: b.description || "",
+      revision_code: b.revision_code || "R01",
+      readership: b.readership || "",
+      editorial_method: b.editorial_method || "Learn • Un-Learn • Re-Learn™",
+      disclaimer: b.disclaimer || "",
     });
     setError("");
     setShowModal(true);
@@ -566,6 +574,15 @@ export default function BulletinManagement({ role }) {
                   </Select>
                 </div>
                 <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Cover Tagline / Subtitle</label>
+                  <input
+                    value={form.editorial_theme}
+                    onChange={(e) => setForm({ ...form, editorial_theme: e.target.value })}
+                    placeholder="e.g. Advancing Pharmaceutical Excellence Through Shared Learning"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Cover Message</label>
                   <input
                     value={form.cover_message}
@@ -574,12 +591,50 @@ export default function BulletinManagement({ role }) {
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Revision Code</label>
+                  <input
+                    value={form.revision_code}
+                    onChange={(e) => setForm({ ...form, revision_code: e.target.value })}
+                    placeholder="e.g. R01, R02"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Editorial Method</label>
+                  <input
+                    value={form.editorial_method}
+                    onChange={(e) => setForm({ ...form, editorial_method: e.target.value })}
+                    placeholder="e.g. Learn • Un-Learn • Re-Learn™"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Issue Description</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Readership</label>
+                  <input
+                    value={form.readership}
+                    onChange={(e) => setForm({ ...form, readership: e.target.value })}
+                    placeholder="e.g. Quality, manufacturing, laboratory, regulatory, engineering and leadership professionals"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">About This Issue / Description</label>
                   <textarea
                     rows={3}
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Overview of this issue's evidence base, featured articles, sessions, and regulatory updates..."
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Regulatory Disclaimer</label>
+                  <textarea
+                    rows={2}
+                    value={form.disclaimer}
+                    onChange={(e) => setForm({ ...form, disclaimer: e.target.value })}
+                    placeholder="Educational disclaimer shown in About This Issue (optional)"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>

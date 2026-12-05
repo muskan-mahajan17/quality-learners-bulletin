@@ -1,5 +1,6 @@
 const bcrypt = require("bcrypt");
 const { pool } = require("./db");
+const { CANONICAL_DEPARTMENTS, normalizeDepartments } = require("../utils/rbac");
 
 async function addColumnIfMissing(tableName, columnName, definition) {
   const [rows] = await pool.execute(
@@ -73,6 +74,10 @@ async function initSchema() {
   await addColumnIfMissing("bulletins", "editorial_team", "TEXT DEFAULT NULL");
   await addColumnIfMissing("bulletins", "cover_message", "VARCHAR(255) DEFAULT NULL");
   await addColumnIfMissing("bulletins", "editorial_theme", "TEXT DEFAULT NULL");
+  await addColumnIfMissing("bulletins", "revision_code", "VARCHAR(30) DEFAULT 'R01'");
+  await addColumnIfMissing("bulletins", "readership", "TEXT DEFAULT NULL");
+  await addColumnIfMissing("bulletins", "editorial_method", "VARCHAR(150) DEFAULT 'Learn • Un-Learn • Re-Learn™'");
+  await addColumnIfMissing("bulletins", "disclaimer", "TEXT DEFAULT NULL");
   await addColumnIfMissing("bulletins", "layout_json", "LONGTEXT DEFAULT NULL");
   await addColumnIfMissing("bulletins", "layout_stage", "VARCHAR(60) DEFAULT 'Under Assembly'");
   await addColumnIfMissing("bulletins", "proof_version", "INT DEFAULT 0");
@@ -205,6 +210,9 @@ async function initSchema() {
       regulatory_learning TEXT DEFAULT NULL,
       reflection TEXT DEFAULT NULL,
       source_info TEXT DEFAULT NULL,
+      speaker_linkedin VARCHAR(255) DEFAULT NULL,
+      is_scheduled_preview TINYINT(1) DEFAULT 0,
+      preview_note TEXT DEFAULT NULL,
       status VARCHAR(50) DEFAULT 'Draft',
       history_json LONGTEXT DEFAULT NULL,
       created_by INT DEFAULT NULL,
@@ -213,6 +221,9 @@ async function initSchema() {
       PRIMARY KEY (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  await addColumnIfMissing("learning_journey", "speaker_linkedin", "VARCHAR(255) DEFAULT NULL");
+  await addColumnIfMissing("learning_journey", "is_scheduled_preview", "TINYINT(1) DEFAULT 0");
+  await addColumnIfMissing("learning_journey", "preview_note", "TEXT DEFAULT NULL");
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS regulatory_updates (
@@ -242,6 +253,8 @@ async function initSchema() {
       source_url VARCHAR(500) DEFAULT NULL,
       source_ref TEXT DEFAULT NULL,
       previous_ref VARCHAR(150) DEFAULT NULL,
+      major_deficiencies TEXT DEFAULT NULL,
+      contributor_credit VARCHAR(200) DEFAULT NULL,
       is_verified TINYINT(1) DEFAULT 0,
       verified_by VARCHAR(150) DEFAULT NULL,
       verified_at TIMESTAMP NULL DEFAULT NULL,
@@ -253,6 +266,8 @@ async function initSchema() {
       PRIMARY KEY (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  await addColumnIfMissing("regulatory_updates", "major_deficiencies", "TEXT DEFAULT NULL");
+  await addColumnIfMissing("regulatory_updates", "contributor_credit", "VARCHAR(200) DEFAULT NULL");
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contributors_directory (
@@ -397,6 +412,70 @@ async function initSchema() {
     SELECT id, role FROM users
     WHERE role IS NOT NULL AND TRIM(role) <> ''
   `);
+
+  // Widen users.department to accommodate multi-department display strings & seed departments
+  const [deptColInfo] = await pool.execute(
+    `SELECT CHARACTER_MAXIMUM_LENGTH AS maxLen
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'users'
+       AND COLUMN_NAME = 'department'`
+  );
+  if (deptColInfo[0] && Number(deptColInfo[0].maxLen || 0) < 500) {
+    await pool.query(`ALTER TABLE users MODIFY COLUMN department VARCHAR(1000) NOT NULL DEFAULT 'General'`);
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS departments (
+      id INT NOT NULL AUTO_INCREMENT,
+      department_name VARCHAR(150) NOT NULL,
+      display_order INT DEFAULT 0,
+      description VARCHAR(255) DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uniq_department_name (department_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  for (let i = 0; i < CANONICAL_DEPARTMENTS.length; i += 1) {
+    await pool.query(
+      `INSERT INTO departments (department_name, display_order)
+       VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE display_order = VALUES(display_order)`,
+      [CANONICAL_DEPARTMENTS[i], i + 1]
+    );
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_departments (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      user_id INT NOT NULL,
+      department_name VARCHAR(150) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uniq_user_department (user_id, department_name),
+      KEY idx_user_departments_user (user_id),
+      KEY idx_user_departments_name (department_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  const [existingDeptUsers] = await pool.query(`
+    SELECT u.id, u.department
+    FROM users u
+    WHERE u.department IS NOT NULL
+      AND TRIM(u.department) <> ''
+      AND LOWER(TRIM(u.department)) <> 'general'
+      AND NOT EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = u.id)
+  `);
+  for (const row of existingDeptUsers) {
+    const depts = normalizeDepartments(row.department);
+    for (const deptName of depts) {
+      await pool.execute(
+        `INSERT IGNORE INTO user_departments (user_id, department_name) VALUES (?, ?)`,
+        [row.id, deptName]
+      );
+    }
+  }
 
   // 9. Seed initial baseline bulletin/directory/session/regulatory data ONLY if bulletins table is empty
   const [bCount] = await pool.query("SELECT COUNT(*) AS cnt FROM bulletins");

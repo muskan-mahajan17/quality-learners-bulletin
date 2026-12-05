@@ -5,6 +5,7 @@ import {
   createRegulatory,
   getBulletins,
   getRegulatory,
+  updateRegulatory,
   verifyRegulatory,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
@@ -12,10 +13,26 @@ import LinkInput from "../components/LinkInput";
 import LinkText from "../components/LinkText";
 import { hasRole } from "../utils/rbac";
 import Select from "../components/Select";
-import DateInput, { getTodayDateString } from "../components/DateInput";
+import DateInput from "../components/DateInput";
 
 const authorities = ["DTAB", "DCC", "CDSCO", "Ministry of Health and Family Welfare", "Other"];
 const legalStatuses = ["Recommendation", "Draft Notification", "Final Notification", "Effective Requirement", "Withdrawn/Superseded"];
+
+const EMPTY_INDIAN_FORM = {
+  bulletin_id: "",
+  title_or_company: "",
+  agency_or_authority: authorities[2],
+  event_date: "",
+  legal_status: legalStatuses[1],
+  contributor_credit: "",
+  summary_observations: "",
+  learn_note: "",
+  impact: "",
+  expected_action: "",
+  proactive_rec: "",
+  source_ref: "",
+  source_url: "",
+};
 
 export default function IndianRegulatoryIntelligence({ role }) {
   const canCreate = hasRole(role, "Editorial Coordinator", "Section Editor", "Fact Checker");
@@ -26,19 +43,11 @@ export default function IndianRegulatoryIntelligence({ role }) {
   const [bulletins, setBulletins] = useState([]);
   const [selected, setSelected] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [esignModal, setEsignModal] = useState(null);
   const [esignBusy, setEsignBusy] = useState(false);
   const [toast, setToast] = useState("");
-  const [form, setForm] = useState({
-    bulletin_id: "",
-    title_or_company: "",
-    agency_or_authority: authorities[0],
-    event_date: "",
-    legal_status: legalStatuses[0],
-    summary_observations: "",
-    source_ref: "",
-    source_url: "",
-  });
+  const [form, setForm] = useState(EMPTY_INDIAN_FORM);
 
   const loadData = async () => {
     try {
@@ -54,12 +63,43 @@ export default function IndianRegulatoryIntelligence({ role }) {
     loadData();
   }, []);
 
+  const openNewIndian = () => {
+    setEditingId(null);
+    setForm(EMPTY_INDIAN_FORM);
+    setShowCreate(true);
+  };
+
+  const openEditIndian = (rec) => {
+    setEditingId(rec.id);
+    setForm({
+      bulletin_id: rec.bulletin_id ? String(rec.bulletin_id) : "",
+      title_or_company: rec.title_or_company || "",
+      agency_or_authority: rec.agency_or_authority || authorities[2],
+      event_date: rec.event_date ? String(rec.event_date).slice(0, 10) : "",
+      legal_status: rec.legal_status || legalStatuses[1],
+      contributor_credit: rec.contributor_credit || "",
+      summary_observations: rec.summary_observations || "",
+      learn_note: rec.learn_note || "",
+      impact: rec.impact || "",
+      expected_action: rec.expected_action || "",
+      proactive_rec: rec.proactive_rec || "",
+      source_ref: rec.source_ref || "",
+      source_url: rec.source_url || "",
+    });
+    setSelected(null);
+    setShowCreate(true);
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      const res = await createRegulatory("indian", form);
+      const res = editingId
+        ? await updateRegulatory("indian", editingId, form)
+        : await createRegulatory("indian", form);
       setToast(res.message);
       setShowCreate(false);
+      setEditingId(null);
+      setForm(EMPTY_INDIAN_FORM);
       await loadData();
     } catch (err) {
       alert(err.message);
@@ -110,7 +150,7 @@ export default function IndianRegulatoryIntelligence({ role }) {
         <button
           type="button"
           disabled={!canCreate}
-          onClick={() => setShowCreate(true)}
+          onClick={openNewIndian}
           className="rounded-xl bg-[#087f83] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-45"
         >
           + New Indian Regulatory Record
@@ -181,6 +221,15 @@ export default function IndianRegulatoryIntelligence({ role }) {
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={() => openEditIndian(selected)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Edit Record
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!canCreate}
@@ -226,8 +275,37 @@ export default function IndianRegulatoryIntelligence({ role }) {
             </div>
 
             <div className="mt-4 space-y-3 text-sm">
-              <p><strong>Decision / Recommendation:</strong> <LinkText text={selected.summary_observations} /></p>
+              {selected.contributor_credit && <p><strong>Contributor:</strong> {selected.contributor_credit}</p>}
+              <div>
+                <strong>What Changes / Decision:</strong>
+                <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.summary_observations} /></p>
+              </div>
+              {selected.learn_note && (
+                <div>
+                  <strong>Why It Is Proposed:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.learn_note} /></p>
+                </div>
+              )}
+              {selected.impact && (
+                <div>
+                  <strong>Impact:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.impact} /></p>
+                </div>
+              )}
+              {selected.expected_action && (
+                <div>
+                  <strong>Steps Now:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.expected_action} /></p>
+                </div>
+              )}
+              {selected.proactive_rec && (
+                <div>
+                  <strong>Steps After Final Publication:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.proactive_rec} /></p>
+                </div>
+              )}
               {selected.source_ref && <p><strong>Source Reference:</strong> <LinkText text={selected.source_ref} /></p>}
+              {selected.source_url && <p><strong>Gazette URL:</strong> <LinkText text={selected.source_url} /></p>}
               {selected.previous_ref && <p><strong>Previous Issue Reference:</strong> <LinkText text={selected.previous_ref} /></p>}
             </div>
           </div>
@@ -236,9 +314,9 @@ export default function IndianRegulatoryIntelligence({ role }) {
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-lg font-bold text-[#10283f]">New Indian Regulatory Record</h3>
+              <h3 className="text-lg font-bold text-[#10283f]">{editingId ? "Edit Indian Regulatory Record" : "New Indian Regulatory Record"}</h3>
               <button type="button" onClick={() => setShowCreate(false)} className="text-xl text-slate-400">×</button>
             </div>
             <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
@@ -255,10 +333,10 @@ export default function IndianRegulatoryIntelligence({ role }) {
                   </Select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Item Title *</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Item / Rule Title *</label>
                   <input
                     required
-                    placeholder="Enter item title"
+                    placeholder="e.g. Draft Rules GSR 953(E) dated 28-10-2026 - ..."
                     value={form.title_or_company}
                     onChange={(e) => setForm({ ...form, title_or_company: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -285,32 +363,94 @@ export default function IndianRegulatoryIntelligence({ role }) {
                   </Select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Event Date</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Notification / Event Date</label>
                   <DateInput
                     value={form.event_date}
-                    min={getTodayDateString()}
                     onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-                    placeholder="Select event date (optional)"
+                    placeholder="Select notification date (optional)"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Source Reference</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Contributor Credit</label>
+                  <input
+                    placeholder="e.g. Dr Nilesh Gandhi — formerly ADC, Maharashtra FDA"
+                    value={form.contributor_credit}
+                    onChange={(e) => setForm({ ...form, contributor_credit: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Source Reference (GSR / Gazette No.)</label>
                   <LinkInput
-                    placeholder="e.g. Gazette notification or https://..."
+                    placeholder="e.g. GSR 953(E) dated 28-10-2026"
                     value={form.source_ref}
                     onChange={(e) => setForm({ ...form, source_ref: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Gazette Document URL</label>
+                  <LinkInput
+                    type="url"
+                    placeholder="https://... (optional)"
+                    value={form.source_url}
+                    onChange={(e) => setForm({ ...form, source_url: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Decision or Recommendation *</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">What Changes / Key Decision *</label>
                   <LinkInput
                     multiline
-                    rows={4}
+                    rows={3}
                     required
-                    placeholder="Describe regulatory decision or recommendation..."
+                    placeholder="Describe regulatory changes or recommendation..."
                     value={form.summary_observations}
                     onChange={(e) => setForm({ ...form, summary_observations: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Why It Is Proposed</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Regulatory rationale and background..."
+                    value={form.learn_note}
+                    onChange={(e) => setForm({ ...form, learn_note: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Impact on Manufacturers / Traders / Importers</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Operational and compliance impact..."
+                    value={form.impact}
+                    onChange={(e) => setForm({ ...form, impact: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Steps Now</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Immediate preparatory actions..."
+                    value={form.expected_action}
+                    onChange={(e) => setForm({ ...form, expected_action: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Steps After Final Publication</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Implementation actions after notification..."
+                    value={form.proactive_rec}
+                    onChange={(e) => setForm({ ...form, proactive_rec: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -320,7 +460,7 @@ export default function IndianRegulatoryIntelligence({ role }) {
                   Cancel
                 </button>
                 <button type="submit" className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white">
-                  Save Record
+                  {editingId ? "Save Changes" : "Save Record"}
                 </button>
               </div>
             </form>

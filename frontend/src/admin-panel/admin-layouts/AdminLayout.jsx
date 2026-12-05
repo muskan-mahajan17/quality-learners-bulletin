@@ -6,18 +6,27 @@ import UserManagement from "../admin-pages/UserManagement";
 import SettingsDataManagement from "../../pages/SettingsDataManagement";
 import { useTheme } from "../../context/ThemeContext";
 import {
+  createDepartment,
   createRole,
   getAdminAuditLogs,
   getAllRoles,
   getAllUsers,
+  getDepartments,
   updateRole,
 } from "../../services/api";
-import { getLoggedInUser, normalizeRoles } from "../../utils/rbac";
+import {
+  CANONICAL_DEPARTMENTS,
+  getLoggedInUser,
+  normalizeDepartments,
+  normalizeRoles,
+} from "../../utils/rbac";
 
 function AdminLayout() {
   const [activePage, setActivePage] = useState("dashboard");
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [newDepartment, setNewDepartment] = useState({ departmentName: "", description: "" });
   const [auditData, setAuditData] = useState({ auditLogs: [], esignLogs: [] });
   const [newRole, setNewRole] = useState({ roleName: "", description: "" });
   const [editingRole, setEditingRole] = useState(null);
@@ -30,11 +39,16 @@ function AdminLayout() {
       setUsers(
         (data.users || []).map((u) => {
           const rolesList = normalizeRoles(u.roles?.length ? u.roles : u.role);
+          const deptList = normalizeDepartments(
+            u.departments?.length ? u.departments : u.department
+          );
           return {
             ...u,
             fullName: u.full_name,
             role: rolesList[0] || u.role,
             roles: rolesList,
+            department: deptList.join(", ") || u.department || "General",
+            departments: deptList,
           };
         })
       );
@@ -52,6 +66,22 @@ function AdminLayout() {
     }
   };
 
+  const loadDepartments = async () => {
+    try {
+      const data = await getDepartments();
+      setDepartments(data.departments || []);
+    } catch {
+      setDepartments(
+        CANONICAL_DEPARTMENTS.map((name, idx) => ({
+          id: idx + 1,
+          department_name: name,
+          display_order: idx + 1,
+          description: null,
+        }))
+      );
+    }
+  };
+
   const loadLogs = async () => {
     try {
       const data = await getAdminAuditLogs();
@@ -64,6 +94,7 @@ function AdminLayout() {
   useEffect(() => {
     loadUsers();
     loadRoles();
+    loadDepartments();
   }, []);
 
   useEffect(() => {
@@ -86,6 +117,17 @@ function AdminLayout() {
     }
   };
 
+  const handleAddDepartment = async (e) => {
+    e.preventDefault();
+    try {
+      await createDepartment(newDepartment);
+      setNewDepartment({ departmentName: "", description: "" });
+      loadDepartments();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
   return (
     <div className={`flex h-screen overflow-hidden bg-slate-100 ${theme === "dark" ? "dark" : ""}`}>
       <AdminSidebar activePage={activePage} setActivePage={setActivePage} />
@@ -97,7 +139,73 @@ function AdminLayout() {
           {activePage === "dashboard" ? (
             <AdminDashboard setActivePage={setActivePage} />
           ) : ["all-users", "active-users", "inactive-users"].includes(activePage) ? (
-            <UserManagement users={users} setUsers={setUsers} activePage={activePage} />
+            <UserManagement
+              users={users}
+              setUsers={setUsers}
+              activePage={activePage}
+              departments={departments}
+            />
+          ) : activePage === "department-management" ? (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-800">Departments</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Configured pharmaceutical &amp; technical departments available for multi-department user assignment.
+                </p>
+              </div>
+              <form onSubmit={handleAddDepartment} className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
+                <input
+                  placeholder="Department name"
+                  value={newDepartment.departmentName}
+                  onChange={(e) => setNewDepartment({ ...newDepartment, departmentName: e.target.value })}
+                  required
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Description (optional)"
+                  value={newDepartment.description}
+                  onChange={(e) => setNewDepartment({ ...newDepartment, description: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button type="submit" className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700">
+                  + Add Department
+                </button>
+              </form>
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3 w-16">#</th>
+                      <th className="px-5 py-3">Department Name</th>
+                      <th className="px-5 py-3">Assigned Users</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(departments.length > 0
+                      ? departments
+                      : CANONICAL_DEPARTMENTS.map((name, idx) => ({ id: idx + 1, department_name: name }))
+                    ).map((dept, idx) => {
+                      const assignedCount = users.filter((u) =>
+                        normalizeDepartments(u.departments?.length ? u.departments : u.department).includes(
+                          dept.department_name
+                        )
+                      ).length;
+                      return (
+                        <tr key={dept.id || dept.department_name} className="hover:bg-slate-50">
+                          <td className="px-5 py-3 text-slate-500">{dept.display_order || idx + 1}</td>
+                          <td className="px-5 py-3 font-semibold text-slate-800">{dept.department_name}</td>
+                          <td className="px-5 py-3">
+                            <span className="rounded-full bg-cyan-50 px-2.5 py-0.5 text-xs font-semibold text-cyan-800">
+                              {assignedCount} user(s)
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           ) : activePage === "role-management" ? (
             <div className="space-y-6">
               <div>

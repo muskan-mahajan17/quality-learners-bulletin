@@ -8,6 +8,8 @@ const {
   updateUser,
   updateUserStatus,
   resetUserPassword,
+  getDepartments,
+  createDepartment,
 } = require("../controllers/userController");
 
 const { verifyToken, verifyAdmin, authorizeRoles } = require("../middleware/authMiddleware");
@@ -28,6 +30,9 @@ router.get(
   ),
   getAllUsers
 );
+
+router.get("/departments", verifyToken, getDepartments);
+router.post("/departments", verifyToken, verifyAdmin, createDepartment);
 
 router.patch("/:id/status", verifyToken, verifyAdmin, updateUserStatus);
 router.patch("/:id/reset-password", verifyToken, verifyAdmin, resetUserPassword);

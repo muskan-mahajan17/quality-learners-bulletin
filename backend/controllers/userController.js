@@ -1,6 +1,13 @@
 const User = require("../models/User");
 const Role = require("../models/Role");
-const { CANONICAL_ROLES, normalizeRole, normalizeRoles, recordAuditLog } = require("../utils/rbac");
+const {
+  CANONICAL_ROLES,
+  CANONICAL_DEPARTMENTS,
+  normalizeRole,
+  normalizeRoles,
+  normalizeDepartments,
+  recordAuditLog,
+} = require("../utils/rbac");
 
 const createUser = async (req, res) => {
   try {
@@ -9,7 +16,12 @@ const createUser = async (req, res) => {
     const fullName = String(userData.fullName || userData.full_name || "").trim();
     const email = String(userData.email || "").trim().toLowerCase();
     const password = String(userData.password || "");
-    const department = String(userData.department || "General").trim();
+    const assignedDepartments = normalizeDepartments(
+      Array.isArray(userData.departments) && userData.departments.length > 0
+        ? userData.departments
+        : userData.department
+    );
+    const departmentSummary = assignedDepartments.join(", ") || "General";
     const assignedRoles = normalizeRoles(
       Array.isArray(userData.roles) && userData.roles.length > 0 ? userData.roles : userData.role
     );
@@ -51,12 +63,26 @@ const createUser = async (req, res) => {
       });
     }
 
+    const dbDepartments = await User.getAllDepartments();
+    const validDeptSet = new Set([
+      ...CANONICAL_DEPARTMENTS,
+      ...dbDepartments.map((d) => String(d.department_name || "").trim()),
+    ]);
+    const invalidDepts = assignedDepartments.filter((d) => !validDeptSet.has(d));
+    if (invalidDepts.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid department(s): ${invalidDepts.join(", ")}. Please select valid departments.`,
+      });
+    }
+
     const result = await User.create({
       username,
       fullName,
       email,
       password,
-      department,
+      department: departmentSummary,
+      departments: assignedDepartments,
       role: primaryRole,
       roles: assignedRoles,
       status,
@@ -67,7 +93,9 @@ const createUser = async (req, res) => {
       actionType: "USER_CREATED",
       entityType: "USER",
       entityId: result.insertId,
-      details: `Created user ${username} with role(s): ${assignedRoles.join(", ")} (${status})`,
+      details: `Created user ${username} with role(s): ${assignedRoles.join(", ")}${
+        assignedDepartments.length > 0 ? ` | department(s): ${assignedDepartments.join(", ")}` : ""
+      } (${status})`,
     });
 
     return res.status(201).json({
@@ -76,6 +104,8 @@ const createUser = async (req, res) => {
       userId: result.insertId,
       role: primaryRole,
       roles: assignedRoles,
+      department: departmentSummary,
+      departments: assignedDepartments,
     });
   } catch (error) {
     console.error("Create User Error:", error.message);
@@ -100,7 +130,16 @@ const getAllUsers = async (req, res) => {
       count: users.length,
       users: users.map((u) => {
         const assigned = normalizeRoles(u.roles?.length ? u.roles : u.role);
-        return { ...u, role: assigned[0] || normalizeRole(u.role), roles: assigned };
+        const assignedDepts = normalizeDepartments(
+          u.departments?.length ? u.departments : u.department
+        );
+        return {
+          ...u,
+          role: assigned[0] || normalizeRole(u.role),
+          roles: assigned,
+          department: assignedDepts.join(", ") || u.department || "General",
+          departments: assignedDepts,
+        };
       }),
     });
   } catch (error) {
@@ -123,9 +162,18 @@ const getUserById = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
     const assigned = normalizeRoles(user.roles?.length ? user.roles : user.role);
+    const assignedDepts = normalizeDepartments(
+      user.departments?.length ? user.departments : user.department
+    );
     return res.status(200).json({
       success: true,
-      user: { ...user, role: assigned[0] || normalizeRole(user.role), roles: assigned },
+      user: {
+        ...user,
+        role: assigned[0] || normalizeRole(user.role),
+        roles: assigned,
+        department: assignedDepts.join(", ") || user.department || "General",
+        departments: assignedDepts,
+      },
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Failed to fetch user" });
@@ -137,7 +185,12 @@ const updateUser = async (req, res) => {
     const id = Number(req.params.id);
     const fullName = String(req.body.fullName || req.body.full_name || "").trim();
     const email = String(req.body.email || "").trim().toLowerCase();
-    const department = String(req.body.department || "General").trim();
+    const hasDepartmentsInput =
+      Array.isArray(req.body.departments) ||
+      (req.body.department !== undefined && req.body.department !== null);
+    const assignedDepartments = normalizeDepartments(
+      Array.isArray(req.body.departments) ? req.body.departments : req.body.department
+    );
     const assignedRoles = normalizeRoles(
       Array.isArray(req.body.roles) && req.body.roles.length > 0 ? req.body.roles : req.body.role
     );
@@ -169,13 +222,50 @@ const updateUser = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    await User.update(id, { fullName, email, department, role: primaryRole, roles: assignedRoles, status });
+    const effectiveDepartments = hasDepartmentsInput
+      ? assignedDepartments
+      : normalizeDepartments(
+          existingUser.departments?.length ? existingUser.departments : existingUser.department
+        );
+    const dbDepartments = await User.getAllDepartments();
+    const existingDeptSet = new Set(
+      normalizeDepartments(
+        existingUser.departments?.length ? existingUser.departments : existingUser.department
+      )
+    );
+    const validDeptSet = new Set([
+      ...CANONICAL_DEPARTMENTS,
+      ...dbDepartments.map((d) => String(d.department_name || "").trim()),
+      ...existingDeptSet,
+    ]);
+    const invalidDepts = effectiveDepartments.filter((d) => !validDeptSet.has(d));
+    if (invalidDepts.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid department(s): ${invalidDepts.join(", ")}.`,
+      });
+    }
+    const departmentSummary = effectiveDepartments.join(", ") || "General";
+
+    await User.update(id, {
+      fullName,
+      email,
+      department: departmentSummary,
+      departments: effectiveDepartments,
+      role: primaryRole,
+      roles: assignedRoles,
+      status,
+    });
     await recordAuditLog({
       user: req.user,
       actionType: "USER_UPDATED",
       entityType: "USER",
       entityId: id,
-      details: `Updated user ${existingUser.username} -> role(s): ${assignedRoles.join(", ")}${status ? ", status: " + status : ""}`,
+      details: `Updated user ${existingUser.username} -> role(s): ${assignedRoles.join(", ")}${
+        effectiveDepartments.length > 0
+          ? `, department(s): ${effectiveDepartments.join(", ")}`
+          : ""
+      }${status ? ", status: " + status : ""}`,
     });
 
     return res.status(200).json({
@@ -183,6 +273,8 @@ const updateUser = async (req, res) => {
       message: "User updated successfully",
       role: primaryRole,
       roles: assignedRoles,
+      department: departmentSummary,
+      departments: effectiveDepartments,
     });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
@@ -270,6 +362,65 @@ const resetUserPassword = async (req, res) => {
   }
 };
 
+const getDepartments = async (req, res) => {
+  try {
+    const departments = await User.getAllDepartments();
+    return res.status(200).json({
+      success: true,
+      count: departments.length,
+      departments,
+    });
+  } catch (error) {
+    console.error("Get Departments Error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch departments",
+    });
+  }
+};
+
+const createDepartment = async (req, res) => {
+  try {
+    const departmentName = String(
+      req.body.departmentName || req.body.department_name || ""
+    ).trim();
+    const description = String(req.body.description || "").trim();
+
+    if (!departmentName) {
+      return res.status(400).json({
+        success: false,
+        message: "Department name is required.",
+      });
+    }
+
+    const department = await User.createDepartment({ departmentName, description });
+    await recordAuditLog({
+      user: req.user,
+      actionType: "DEPARTMENT_CREATED",
+      entityType: "DEPARTMENT",
+      entityId: department.id,
+      details: `Created department: ${departmentName}`,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Department added successfully.",
+      department,
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        success: false,
+        message: "Department already exists.",
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create department.",
+    });
+  }
+};
+
 module.exports = {
   createUser,
   getAllUsers,
@@ -277,4 +428,6 @@ module.exports = {
   updateUser,
   updateUserStatus,
   resetUserPassword,
+  getDepartments,
+  createDepartment,
 };

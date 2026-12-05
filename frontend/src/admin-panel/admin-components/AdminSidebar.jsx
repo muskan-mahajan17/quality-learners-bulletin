@@ -11,6 +11,7 @@ const menuItems = [
       { title: "Active Users", key: "active-users" },
       { title: "Inactive Users", key: "inactive-users" },
       { title: "Role Management", key: "role-management" },
+      { title: "Departments", key: "department-management" },
     ],
   },
   {

@@ -13,6 +13,41 @@ const CANONICAL_ROLES = [
   "Reader",
 ];
 
+const CANONICAL_DEPARTMENTS = [
+  "Research and Development — Small Molecules",
+  "Research and Development — Large Molecules and Biotechnology",
+  "Manufacturing",
+  "Quality Assurance",
+  "Quality Control",
+  "Microbiology",
+  "Regulatory Affairs — Indian Drug Laws and Regulations",
+  "Regulatory Affairs — International",
+  "AI and Digital",
+  "Engineering",
+  "Leadership",
+];
+
+function normalizeDepartments(departmentsInput) {
+  const rawList = Array.isArray(departmentsInput)
+    ? departmentsInput
+    : typeof departmentsInput === "string"
+      ? departmentsInput.split(",")
+      : departmentsInput
+        ? [departmentsInput]
+        : [];
+  const seen = new Set();
+  const result = [];
+  for (const item of rawList) {
+    const clean = String(item || "").trim();
+    if (!clean || clean.toLowerCase() === "general") continue;
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      result.push(clean);
+    }
+  }
+  return result;
+}
+
 const ROLE_ALIASES = {
   Admin: "System Administrator",
   "System Administrator": "System Administrator",
@@ -204,10 +239,12 @@ async function createNotification(
 
 module.exports = {
   CANONICAL_ROLES,
+  CANONICAL_DEPARTMENTS,
   ROLE_ALIASES,
   MODULE_ACCESS,
   normalizeRole,
   normalizeRoles,
+  normalizeDepartments,
   hasAnyRole,
   getAllowedModules,
   recordAuditLog,

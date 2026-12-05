@@ -4,6 +4,7 @@ import {
   createRegulatory,
   getBulletins,
   getRegulatory,
+  updateRegulatory,
   verifyRegulatory,
 } from "../services/api";
 import ESignModal from "../components/ESignModal";
@@ -12,7 +13,32 @@ import LinkText from "../components/LinkText";
 import { hasRole } from "../utils/rbac";
 import { normalizeLinkUrl } from "../utils/linkUtils";
 import Select from "../components/Select";
-import DateInput, { getTodayDateString } from "../components/DateInput";
+import DateInput from "../components/DateInput";
+
+const DOMAIN_OPTIONS = ["Form 483 / Warning Letter", "Warning Letter", "Form 483"];
+
+const EMPTY_GLOBAL_FORM = {
+  bulletin_id: "",
+  title_or_company: "",
+  agency_or_authority: "U.S. Food and Drug Administration",
+  product_category: "Form 483 / Warning Letter",
+  event_date: "",
+  marcs_cms: "",
+  fei_number: "",
+  inspection_dates: "",
+  regulation_theme: "",
+  summary_observations: "",
+  action_taken: "",
+  key_learning: "",
+  major_deficiencies: "",
+  expected_action: "",
+  learn_note: "",
+  unlearn_note: "",
+  relearn_note: "",
+  proactive_rec: "",
+  source_url: "",
+  source_ref: "",
+};
 
 export default function GlobalRegulatoryIntelligence({ role }) {
   const canCreate = hasRole(role, "Editorial Coordinator", "Section Editor", "Fact Checker");
@@ -23,19 +49,11 @@ export default function GlobalRegulatoryIntelligence({ role }) {
   const [bulletins, setBulletins] = useState([]);
   const [selected, setSelected] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [esignModal, setEsignModal] = useState(null);
   const [esignBusy, setEsignBusy] = useState(false);
   const [toast, setToast] = useState("");
-  const [form, setForm] = useState({
-    bulletin_id: "",
-    title_or_company: "",
-    agency_or_authority: "U.S. Food and Drug Administration",
-    event_date: "",
-    marcs_cms: "",
-    regulation_theme: "",
-    summary_observations: "",
-    source_url: "",
-  });
+  const [form, setForm] = useState(EMPTY_GLOBAL_FORM);
 
   const loadData = async () => {
     try {
@@ -51,12 +69,50 @@ export default function GlobalRegulatoryIntelligence({ role }) {
     loadData();
   }, []);
 
+  const openNewCase = () => {
+    setEditingId(null);
+    setForm(EMPTY_GLOBAL_FORM);
+    setShowCreate(true);
+  };
+
+  const openEditCase = (rec) => {
+    setEditingId(rec.id);
+    setForm({
+      bulletin_id: rec.bulletin_id ? String(rec.bulletin_id) : "",
+      title_or_company: rec.title_or_company || "",
+      agency_or_authority: rec.agency_or_authority || "U.S. Food and Drug Administration",
+      product_category: rec.product_category || "Form 483 / Warning Letter",
+      event_date: rec.event_date ? String(rec.event_date).slice(0, 10) : "",
+      marcs_cms: rec.marcs_cms || "",
+      fei_number: rec.fei_number || "",
+      inspection_dates: rec.inspection_dates || "",
+      regulation_theme: rec.regulation_theme || "",
+      summary_observations: rec.summary_observations || "",
+      action_taken: rec.action_taken || "",
+      key_learning: rec.key_learning || "",
+      major_deficiencies: rec.major_deficiencies || "",
+      expected_action: rec.expected_action || "",
+      learn_note: rec.learn_note || "",
+      unlearn_note: rec.unlearn_note || "",
+      relearn_note: rec.relearn_note || "",
+      proactive_rec: rec.proactive_rec || "",
+      source_url: rec.source_url || "",
+      source_ref: rec.source_ref || "",
+    });
+    setSelected(null);
+    setShowCreate(true);
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      const res = await createRegulatory("global", form);
+      const res = editingId
+        ? await updateRegulatory("global", editingId, form)
+        : await createRegulatory("global", form);
       setToast(res.message);
       setShowCreate(false);
+      setEditingId(null);
+      setForm(EMPTY_GLOBAL_FORM);
       await loadData();
     } catch (err) {
       alert(err.message);
@@ -95,7 +151,7 @@ export default function GlobalRegulatoryIntelligence({ role }) {
         <button
           type="button"
           disabled={!canCreate}
-          onClick={() => setShowCreate(true)}
+          onClick={openNewCase}
           className="rounded-xl bg-[#087f83] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-45"
         >
           + New FDA Case
@@ -162,6 +218,15 @@ export default function GlobalRegulatoryIntelligence({ role }) {
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={() => openEditCase(selected)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Edit Case
+                </button>
+              )}
               {!selected.is_verified && (
                 <button
                   type="button"
@@ -201,7 +266,37 @@ export default function GlobalRegulatoryIntelligence({ role }) {
             </div>
 
             <div className="mt-4 space-y-3 text-sm">
+              {(selected.product_category || selected.inspection_dates || selected.fei_number) && (
+                <p className="text-xs text-slate-600">
+                  {selected.product_category && <><strong>Domain:</strong> {selected.product_category} · </>}
+                  {selected.inspection_dates && <><strong>Dates:</strong> {selected.inspection_dates} · </>}
+                  {selected.fei_number && <><strong>483 / FEI Ref:</strong> {selected.fei_number}</>}
+                </p>
+              )}
               <p><strong>Key Observations:</strong> <LinkText text={selected.summary_observations} /></p>
+              {selected.action_taken && <p><strong>FDA Action:</strong> <LinkText text={selected.action_taken} /></p>}
+              {selected.key_learning && <p><strong>Key Learning:</strong> <LinkText text={selected.key_learning} /></p>}
+              {selected.learn_note && <p><strong>Regulatory Learning (Learn):</strong> <LinkText text={selected.learn_note} /></p>}
+              {selected.major_deficiencies && (
+                <div>
+                  <strong>Major FDA Deficiencies:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.major_deficiencies} /></p>
+                </div>
+              )}
+              {selected.expected_action && (
+                <div>
+                  <strong>Key Regulatory Expectations:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.expected_action} /></p>
+                </div>
+              )}
+              {selected.unlearn_note && <p><strong>Un-Learning:</strong> <LinkText text={selected.unlearn_note} /></p>}
+              {selected.relearn_note && <p><strong>Re-Learning:</strong> <LinkText text={selected.relearn_note} /></p>}
+              {selected.proactive_rec && (
+                <div>
+                  <strong>Key Takeaways &amp; QL Reflection:</strong>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selected.proactive_rec} /></p>
+                </div>
+              )}
               {selected.source_url && (
                 <p>
                   <strong>Source URL:</strong>{" "}
@@ -215,6 +310,9 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                   </a>
                 </p>
               )}
+              {selected.source_ref && (
+                <p><strong>Reference Note:</strong> <LinkText text={selected.source_ref} /></p>
+              )}
               {selected.verified_by && (
                 <p className="text-xs text-emerald-700 font-semibold">
                   Verified by {selected.verified_by}
@@ -227,9 +325,9 @@ export default function GlobalRegulatoryIntelligence({ role }) {
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-lg font-bold text-[#10283f]">New FDA Case</h3>
+              <h3 className="text-lg font-bold text-[#10283f]">{editingId ? "Edit FDA Case Profile" : "New FDA Case Profile"}</h3>
               <button type="button" onClick={() => setShowCreate(false)} className="text-xl text-slate-400">×</button>
             </div>
             <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
@@ -246,7 +344,17 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                   </Select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Company Name *</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Domain / Record Type *</label>
+                  <Select
+                    value={form.product_category}
+                    onChange={(e) => setForm({ ...form, product_category: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {DOMAIN_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Company / Entity Name *</label>
                   <input
                     required
                     placeholder="Enter company name"
@@ -256,30 +364,46 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">MARCS-CMS Number *</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Principal Regulatory Signal / Theme</label>
                   <input
-                    required
-                    placeholder="Enter MARCS-CMS number"
+                    placeholder="e.g. Aseptic processing and RABS controls"
+                    value={form.regulation_theme}
+                    onChange={(e) => setForm({ ...form, regulation_theme: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">MARCS-CMS / Warning Letter ID</label>
+                  <input
+                    placeholder="e.g. 735938"
                     value={form.marcs_cms}
                     onChange={(e) => setForm({ ...form, marcs_cms: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Event Date</label>
-                  <DateInput
-                    value={form.event_date}
-                    min={getTodayDateString()}
-                    onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-                    placeholder="Select event date (optional)"
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Form 483 / FEI Reference ID</label>
+                  <input
+                    placeholder="e.g. 195802 or FEI"
+                    value={form.fei_number}
+                    onChange={(e) => setForm({ ...form, fei_number: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Regulation / Theme</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Primary Issue Date</label>
+                  <DateInput
+                    value={form.event_date}
+                    onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                    placeholder="Select issue date (optional)"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">483 / WL Date Summary</label>
                   <input
-                    placeholder="e.g. Laboratory investigations"
-                    value={form.regulation_theme}
-                    onChange={(e) => setForm({ ...form, regulation_theme: e.target.value })}
+                    placeholder="e.g. 483: 08 May 2026 | WL: 02 Nov 2026"
+                    value={form.inspection_dates}
+                    onChange={(e) => setForm({ ...form, inspection_dates: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -287,21 +411,118 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Source Document URL</label>
                   <LinkInput
                     type="url"
-                    placeholder="https://..."
+                    placeholder="https://www.fda.gov/..."
                     value={form.source_url}
                     onChange={(e) => setForm({ ...form, source_url: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Source Status / Reference Note</label>
+                  <LinkInput
+                    placeholder="e.g. FDA Warning Letter · 735938 | Form 483 link not supplied"
+                    value={form.source_ref}
+                    onChange={(e) => setForm({ ...form, source_ref: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Observations from Warning Letter *</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Observations *</label>
                   <LinkInput
                     multiline
-                    rows={4}
+                    rows={3}
                     required
-                    placeholder="Summarize key warning letter observations..."
+                    placeholder="Summarize key Form 483 / Warning Letter observations..."
                     value={form.summary_observations}
                     onChange={(e) => setForm({ ...form, summary_observations: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">FDA Action</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Describe FDA enforcement action & required firm response..."
+                    value={form.action_taken}
+                    onChange={(e) => setForm({ ...form, action_taken: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Learning</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Core case learning summary..."
+                    value={form.key_learning}
+                    onChange={(e) => setForm({ ...form, key_learning: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Regulatory Learning (Learn)</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Detailed regulatory learning narrative..."
+                    value={form.learn_note}
+                    onChange={(e) => setForm({ ...form, learn_note: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Major FDA Deficiencies</label>
+                  <LinkInput
+                    multiline
+                    rows={3}
+                    placeholder="List major deficiencies (one per line)..."
+                    value={form.major_deficiencies}
+                    onChange={(e) => setForm({ ...form, major_deficiencies: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Regulatory Expectations</label>
+                  <LinkInput
+                    multiline
+                    rows={3}
+                    placeholder="List expectations (one per line)..."
+                    value={form.expected_action}
+                    onChange={(e) => setForm({ ...form, expected_action: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Un-Learning</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Legacy assumption to un-learn..."
+                    value={form.unlearn_note}
+                    onChange={(e) => setForm({ ...form, unlearn_note: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Re-Learning</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Better quality practice to adopt..."
+                    value={form.relearn_note}
+                    onChange={(e) => setForm({ ...form, relearn_note: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Key Takeaways &amp; QL Reflection</label>
+                  <LinkInput
+                    multiline
+                    rows={3}
+                    placeholder="Key takeaways and QL Reflection..."
+                    value={form.proactive_rec}
+                    onChange={(e) => setForm({ ...form, proactive_rec: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -311,7 +532,7 @@ export default function GlobalRegulatoryIntelligence({ role }) {
                   Cancel
                 </button>
                 <button type="submit" className="rounded-xl bg-[#087f83] px-4 py-2 text-xs font-semibold text-white">
-                  Save FDA Case
+                  {editingId ? "Save Changes" : "Save FDA Case"}
                 </button>
               </div>
             </form>

@@ -11,6 +11,8 @@ export default function MultiSelect({
   onChange,
   placeholder = "Select options...",
   searchPlaceholder = "Search roles...",
+  itemPlural = "roles",
+  emptyText = "No matching roles",
   required = false,
   disabled = false,
   className = "",
@@ -120,7 +122,7 @@ export default function MultiSelect({
   const triggerText = useMemo(() => {
     if (selectedList.length === 0) return placeholder;
     if (allSelected && normalizedOptions.length > 2) {
-      return `All ${normalizedOptions.length} roles selected`;
+      return `All ${normalizedOptions.length} ${itemPlural} selected`;
     }
     if (selectedList.length <= 2) {
       return selectedList
@@ -128,8 +130,8 @@ export default function MultiSelect({
         .join(", ");
     }
     const first = normalizedOptions.find((o) => o.value === selectedList[0])?.label || selectedList[0];
-    return `${selectedList.length} roles selected (${first} +${selectedList.length - 1})`;
-  }, [selectedList, allSelected, normalizedOptions, placeholder]);
+    return `${selectedList.length} ${itemPlural} selected (${first} +${selectedList.length - 1})`;
+  }, [selectedList, allSelected, normalizedOptions, placeholder, itemPlural]);
 
   return (
     <div ref={wrapperRef} className={`relative w-full ${className}`.trim()}>
@@ -250,7 +252,7 @@ export default function MultiSelect({
 
             <div className="ql-select-list">
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-3 text-center text-xs text-slate-400">No matching roles</div>
+                <div className="px-3 py-3 text-center text-xs text-slate-400">{emptyText}</div>
               ) : (
                 filteredOptions.map((opt) => {
                   const isSelected = selectedSet.has(opt.value);

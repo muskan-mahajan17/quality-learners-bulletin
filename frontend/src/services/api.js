@@ -63,6 +63,10 @@ export const updateUserStatus = (id, status) =>
 export const resetUserPassword = (id, passwordData) =>
   apiRequest(`/users/${id}/reset-password`, { method: "PATCH", body: JSON.stringify(passwordData) });
 
+export const getDepartments = () => apiRequest("/users/departments");
+export const createDepartment = (data) =>
+  apiRequest("/users/departments", { method: "POST", body: JSON.stringify(data) });
+
 export const getAllRoles = () => apiRequest("/roles");
 export const createRole = (roleData) =>
   apiRequest("/roles", { method: "POST", body: JSON.stringify(roleData) });
@@ -133,18 +137,24 @@ export const downloadAttachment = (attId) =>
 export const getContentLibrary = () => apiRequest("/workspace/content-library");
 export const createContentRecord = (data) =>
   apiRequest("/workspace/content-library", { method: "POST", body: JSON.stringify(data) });
+export const updateContentRecord = (id, data) =>
+  apiRequest(`/workspace/content-library/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const reviewContentRecord = (id) =>
   apiRequest(`/workspace/content-library/${id}/review`, { method: "PATCH" });
 
 export const getSessions = () => apiRequest("/workspace/learning-journey");
 export const createSession = (data) =>
   apiRequest("/workspace/learning-journey", { method: "POST", body: JSON.stringify(data) });
+export const updateSession = (id, data) =>
+  apiRequest(`/workspace/learning-journey/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const reviewSession = (id) =>
   apiRequest(`/workspace/learning-journey/${id}/review`, { method: "PATCH" });
 
 export const getRegulatory = (region) => apiRequest(`/workspace/regulatory/${region}`);
 export const createRegulatory = (region, data) =>
   apiRequest(`/workspace/regulatory/${region}`, { method: "POST", body: JSON.stringify(data) });
+export const updateRegulatory = (region, id, data) =>
+  apiRequest(`/workspace/regulatory/${region}/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const verifyRegulatory = (region, id, esignData) =>
   apiRequest(`/workspace/regulatory/${region}/${id}/verify`, { method: "POST", body: JSON.stringify(esignData) });
 export const approveRegulatory = (region, id, esignData) =>

@@ -19,6 +19,9 @@ export default function RichTextEditor({
   const [imageUrl, setImageUrl] = useState("");
   const [imageAlt, setImageAlt] = useState("");
   const [imageError, setImageError] = useState("");
+  const [showTableBar, setShowTableBar] = useState(false);
+  const [tableRows, setTableRows] = useState(3);
+  const [tableCols, setTableCols] = useState(2);
 
   const editorRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -183,14 +186,29 @@ export default function RichTextEditor({
 
   const handleTable = () => {
     if (plainMode) return;
-    const tableHtml =
-      '<table><thead><tr><th>Column 1</th><th>Column 2</th><th>Column 3</th></tr></thead><tbody><tr><td>Data 1</td><td>Data 2</td><td>Data 3</td></tr></tbody></table><p><br></p>';
+    saveSelection();
+    setShowImageBar(false);
+    setShowTableBar((prev) => !prev);
+  };
+
+  const insertCustomTable = () => {
+    const cols = Math.max(1, Math.min(8, Number(tableCols) || 2));
+    const rows = Math.max(1, Math.min(25, Number(tableRows) || 3));
+    const headers = Array.from({ length: cols }, (_, c) => `<th>Column ${c + 1}</th>`).join("");
+    const bodyRows = Array.from(
+      { length: rows },
+      () => `<tr>${Array.from({ length: cols }, () => "<td>Cell</td>").join("")}</tr>`
+    ).join("");
+    const tableHtml = `<table><thead><tr>${headers}</tr></thead><tbody>${bodyRows}</tbody></table><p><br></p>`;
+    restoreSelection();
     runCommand("insertHTML", tableHtml);
+    setShowTableBar(false);
   };
 
   const openImageBar = () => {
     if (plainMode) return;
     saveSelection();
+    setShowTableBar(false);
     setImageError("");
     setShowImageBar((prev) => !prev);
   };
@@ -294,7 +312,7 @@ export default function RichTextEditor({
         <ToolbarBtn disabled={plainMode} title="Insert Link" onAction={handleLink}>
           Link
         </ToolbarBtn>
-        <ToolbarBtn disabled={plainMode} title="Insert Table" onAction={handleTable}>
+        <ToolbarBtn disabled={plainMode} active={showTableBar} title="Insert Table" onAction={handleTable}>
           Table
         </ToolbarBtn>
         <ToolbarBtn
@@ -325,6 +343,44 @@ export default function RichTextEditor({
           Plain text
         </ToolbarBtn>
       </div>
+
+      {/* Inline Table builder bar */}
+      {showTableBar && !plainMode && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-teal-50/60 px-3 py-2 text-xs">
+          <label className="font-semibold text-slate-700">Rows:</label>
+          <input
+            type="number"
+            min={1}
+            max={25}
+            value={tableRows}
+            onChange={(e) => setTableRows(e.target.value)}
+            className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+          />
+          <label className="font-semibold text-slate-700">Columns:</label>
+          <input
+            type="number"
+            min={1}
+            max={8}
+            value={tableCols}
+            onChange={(e) => setTableCols(e.target.value)}
+            className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+          />
+          <button
+            type="button"
+            onClick={insertCustomTable}
+            className="rounded-lg bg-[#087f83] px-3 py-1.5 font-semibold text-white hover:bg-[#06686c]"
+          >
+            Insert Table
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTableBar(false)}
+            className="rounded-lg px-2 py-1.5 font-semibold text-slate-500 hover:bg-slate-200"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Inline Image picker / URL panel */}
       {showImageBar && !plainMode && (

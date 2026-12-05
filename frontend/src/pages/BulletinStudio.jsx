@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   confirmDesignReview,
   getArticles,
   getBulletins,
   getContentLibrary,
+  getDirectory,
   getRegulatory,
   getSessions,
   saveBulletinLayout,
   submitBulletinProof,
 } from "../services/api";
+import BulletinSectionRenderer from "../components/BulletinSectionRenderer";
 import ESignModal from "../components/ESignModal";
-import LinkInput from "../components/LinkInput";
-import LinkText from "../components/LinkText";
+import RichTextEditor from "../components/RichTextEditor";
 import { hasRole } from "../utils/rbac";
+import { printBulletinContainerAsPdf } from "../utils/bulletinPdf";
 import Select from "../components/Select";
 
 const templates = [
@@ -30,20 +32,45 @@ const templates = [
 ];
 
 const sectionTypes = [
+  "About This Issue",
+  "Table of Contents",
   "Executive Summary",
-  "Purpose & Scope",
-  "Key Themes & Findings",
+  "Purpose and Scope",
+  "Key Themes and Findings",
   "Editor's Note",
   "Featured Articles",
   "QL Sunday Learning Journey",
   "Global Regulatory Intelligence",
   "Indian Regulatory Intelligence",
   "Member Contributions",
-  "Practical Recommendations",
+  "Practical Implications and Recommendations",
   "Upcoming Events",
   "Awards & Recognition",
+  "Appendix A — Case Reference Index",
+  "Appendix B — Consolidated References",
+  "Appendix C — Editorial and Publication Team",
   "References and Appendices",
   "Editorial Team & Contributors",
+];
+
+const STANDARD_SECTION_TEMPLATE = [
+  { key: "cover", type: "Cover Page", title: "Cover Page", template: "Executive Cover", heading: "lined", table: "standard", breakPage: false },
+  { key: "about", type: "About This Issue", title: "About This Issue", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "toc", type: "Table of Contents", title: "Table of Contents", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "exec-summary", type: "Executive Summary", title: "1. Executive Summary", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "purpose-scope", type: "Purpose and Scope", title: "2. Purpose and Scope", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "key-themes", type: "Key Themes and Findings", title: "3. Key Themes and Findings", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "editors-note", type: "Editor's Note", title: "4. Editor's Note & Theme of the Month", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "featured", type: "Featured Articles", title: "5. Featured Technical Articles", template: "Long-Form Technical Article", heading: "lined", table: "banded", breakPage: true },
+  { key: "sunday", type: "QL Sunday Learning Journey", title: "6. QL Sunday Learning Journey — Session Summaries", template: "Session Summary", heading: "lined", table: "banded", breakPage: true },
+  { key: "global", type: "Global Regulatory Intelligence", title: "7. Global Regulatory Intelligence", template: "Regulatory Intelligence Table", heading: "lined", table: "banded", breakPage: true },
+  { key: "indian", type: "Indian Regulatory Intelligence", title: "8. Indian Regulatory Intelligence", template: "Regulatory Intelligence Table", heading: "lined", table: "banded", breakPage: true },
+  { key: "member-contrib", type: "Member Contributions", title: "9. Member Contributions", template: "Long-Form Technical Article", heading: "lined", table: "banded", breakPage: true },
+  { key: "recommendations", type: "Practical Implications and Recommendations", title: "10. Practical Implications and Recommendations", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true },
+  { key: "appendix-a", type: "Appendix A — Case Reference Index", title: "Appendix A — Case Reference Index", template: "References Page", heading: "lined", table: "banded", breakPage: true },
+  { key: "appendix-b", type: "Appendix B — Consolidated References", title: "Appendix B — Consolidated References", template: "References Page", heading: "lined", table: "standard", breakPage: true },
+  { key: "appendix-c", type: "Appendix C — Editorial and Publication Team", title: "Appendix C — Editorial and Publication Team", template: "Editorial Team Page", heading: "lined", table: "banded", breakPage: true },
+  { key: "back", type: "Back Cover", title: "Back Cover", template: "Back Cover", heading: "standard", table: "standard", breakPage: true },
 ];
 
 export default function BulletinStudio({ role, onNavigate }) {
@@ -53,7 +80,10 @@ export default function BulletinStudio({ role, onNavigate }) {
   const [sections, setSections] = useState([]);
   const [activeKey, setActiveKey] = useState("cover");
   const [libraryItems, setLibraryItems] = useState([]);
+  const [recordLookup, setRecordLookup] = useState({});
+  const [directoryMembers, setDirectoryMembers] = useState([]);
   const [searchLib, setSearchLib] = useState("");
+  const proofContainerRef = useRef(null);
   const [newSectionType, setNewSectionType] = useState(sectionTypes[0]);
   const [showAddSec, setShowAddSec] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -63,13 +93,14 @@ export default function BulletinStudio({ role, onNavigate }) {
 
   const loadData = async (preserveId = selectedId) => {
     try {
-      const [bRes, aRes, cRes, sRes, gRes, iRes] = await Promise.all([
+      const [bRes, aRes, cRes, sRes, gRes, iRes, dRes] = await Promise.all([
         getBulletins(),
         getArticles(),
         getContentLibrary(),
         getSessions(),
         getRegulatory("global"),
         getRegulatory("indian"),
+        getDirectory().catch(() => ({ members: [] })),
       ]);
       const activeList = (bRes.bulletins || []).filter((b) => !["Published", "Archived"].includes(b.status));
       setBulletins(activeList);
@@ -82,6 +113,25 @@ export default function BulletinStudio({ role, onNavigate }) {
           setActiveKey(target.sections?.[0]?.key || "");
         }
       }
+
+      const lookup = {};
+      (aRes.articles || []).forEach((a) => {
+        lookup[`articles:${a.id}`] = a;
+      });
+      (cRes.records || []).forEach((r) => {
+        lookup[`content:${r.id}`] = r;
+      });
+      (sRes.sessions || []).forEach((s) => {
+        lookup[`sessions:${s.id}`] = s;
+      });
+      (gRes.records || []).forEach((r) => {
+        lookup[`global:${r.id}`] = r;
+      });
+      (iRes.records || []).forEach((r) => {
+        lookup[`indian:${r.id}`] = r;
+      });
+      setRecordLookup(lookup);
+      setDirectoryMembers((dRes.members || []).filter((m) => m.status === "Active"));
 
       const pool = [
         ...(aRes.articles || [])
@@ -194,6 +244,22 @@ export default function BulletinStudio({ role, onNavigate }) {
     persistSections(next, `Added section "${newSectionType}"`);
   };
 
+  const syncStandardSections = () => {
+    const existingByType = new Map(sections.map((s) => [s.type, s]));
+    const customSections = sections.filter(
+      (s) => !STANDARD_SECTION_TEMPLATE.some((t) => t.type === s.type)
+    );
+    const merged = STANDARD_SECTION_TEMPLATE.map((tmpl) => {
+      const existing = existingByType.get(tmpl.type);
+      return existing
+        ? existing
+        : { ...tmpl, intro: "", text: "", pageRef: "", items: [] };
+    });
+    const backIdx = merged.findIndex((s) => s.type === "Back Cover");
+    merged.splice(backIdx < 0 ? merged.length : backIdx, 0, ...customSections);
+    persistSections(merged, "Synced full standard bulletin section structure");
+  };
+
   const handleESignConfirm = async ({ esign_password, signature_meaning }) => {
     setEsignBusy(true);
     try {
@@ -235,7 +301,13 @@ export default function BulletinStudio({ role, onNavigate }) {
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            disabled={!currentBulletin}
+            onClick={() =>
+              printBulletinContainerAsPdf(
+                proofContainerRef.current,
+                `${currentBulletin?.ref_code || "Bulletin"} - ${currentBulletin?.bulletin_title || "Proof"}`
+              )
+            }
             className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
           >
             Print / Save PDF
@@ -340,24 +412,34 @@ export default function BulletinStudio({ role, onNavigate }) {
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[270px_minmax(0,1fr)_290px]">
           {/* Left: Sections & Library */}
           <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#10283f]">Sections</h2>
-              <button
-                type="button"
-                disabled={!canEdit}
-                onClick={() => setShowAddSec(true)}
-                className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold disabled:opacity-45"
-              >
-                + Add
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  title="Add any missing standard sections (About This Issue, TOC, Executive Summary, Member Contributions, Appendices A–C)"
+                  onClick={syncStandardSections}
+                  className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-[#087f83] disabled:opacity-45"
+                >
+                  Sync Full Issue
+                </button>
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => setShowAddSec(true)}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold disabled:opacity-45"
+                >
+                  + Add
+                </button>
+              </div>
             </div>
             <div className="max-h-72 space-y-1.5 overflow-y-auto">
               {sections.map((s, idx) => (
                 <div
                   key={s.key}
-                  className={`flex items-center justify-between rounded-xl border p-2.5 text-xs ${
-                    activeSection?.key === s.key ? "border-[#087f83] bg-teal-50/70" : "border-slate-100"
-                  }`}
+                  className={`flex items-center justify-between rounded-xl border p-2.5 text-xs ${activeSection?.key === s.key ? "border-[#087f83] bg-teal-50/70" : "border-slate-100"
+                    }`}
                 >
                   <button
                     type="button"
@@ -419,53 +501,28 @@ export default function BulletinStudio({ role, onNavigate }) {
               <strong>Live A4 Proof</strong>
               <span>{sections.length} pages/sections</span>
             </div>
-            <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+            <div ref={proofContainerRef} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
               {sections.map((s) => (
                 <div
                   key={s.key}
                   onClick={() => setActiveKey(s.key)}
-                  className={`a4-paper cursor-pointer rounded-lg p-8 shadow-md transition ${
-                    s.type === "Cover Page" || s.type === "Back Cover"
-                      ? "bg-[#10283f] text-white"
-                      : "bg-white text-[#202b3a]"
-                  } ${activeSection?.key === s.key ? "ring-2 ring-[#087f83]" : ""}`}
+                  className={`a4-paper cursor-pointer rounded-lg p-8 shadow-md transition ${s.type === "Cover Page" || s.type === "Back Cover"
+                    ? "bg-[#10283f] text-white"
+                    : "bg-white text-[#202b3a]"
+                    } ${activeSection?.key === s.key ? "ring-2 ring-[#087f83]" : ""}`}
                 >
                   <div className="mb-4 flex justify-between border-b border-current/20 pb-2 text-[10px] font-bold uppercase tracking-widest opacity-70">
                     <span>Quality Learners™ Bulletin</span>
                     <span>{currentBulletin.ref_code}</span>
                   </div>
 
-                  {s.type === "Cover Page" ? (
-                    <div className="py-10">
-                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#aee5d5]">
-                        Issue {currentBulletin.issue_number || currentBulletin.id}
-                      </p>
-                      <h2 className="mt-3 font-serif text-3xl font-bold">{currentBulletin.theme}</h2>
-                      <p className="mt-2 text-sm opacity-90">{currentBulletin.bulletin_title}</p>
-                      <p className="mt-4 text-xs text-[#aee5d5]">{currentBulletin.cover_message}</p>
-                      <p className="mt-2 text-xs opacity-75">
-                        {currentBulletin.pub_month} {currentBulletin.pub_year}
-                      </p>
-                    </div>
-                  ) : (
-                    <div>
-                      <h3 className="font-serif text-xl font-bold border-b border-amber-500/60 pb-1.5">
-                        {s.title}
-                      </h3>
-                      {s.intro && <p className="mt-3 italic text-sm opacity-85"><LinkText text={s.intro} /></p>}
-                      {s.text && <p className="mt-3 whitespace-pre-wrap text-sm"><LinkText text={s.text} /></p>}
-                      {(s.items || []).length > 0 && (
-                        <div className="mt-4 space-y-2">
-                          {s.items.map((item, i) => (
-                            <div key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
-                              <span className="font-mono text-[11px] font-bold text-[#087f83]">{item.ref}</span>
-                              <p className="font-bold">{item.title}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <BulletinSectionRenderer
+                    section={s}
+                    allSections={sections}
+                    issue={currentBulletin}
+                    recordLookup={recordLookup}
+                    directoryMembers={directoryMembers}
+                  />
                 </div>
               ))}
             </div>
@@ -499,9 +556,7 @@ export default function BulletinStudio({ role, onNavigate }) {
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-600">Section Introduction</label>
-                    <LinkInput
-                      multiline
-                      rows={2}
+                    <input
                       disabled={!canEdit}
                       value={activeSection.intro || ""}
                       onChange={(e) => updateActiveSection("intro", e.target.value)}
@@ -509,15 +564,20 @@ export default function BulletinStudio({ role, onNavigate }) {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-600">Static Content</label>
-                    <LinkInput
-                      multiline
-                      rows={4}
-                      disabled={!canEdit}
-                      value={activeSection.text || ""}
-                      onChange={(e) => updateActiveSection("text", e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                    />
+                    <label className="mb-1 block font-semibold text-slate-600">Static Content (Formatted HTML / Tables / Links)</label>
+                    {canEdit ? (
+                      <RichTextEditor
+                        key={activeSection.key}
+                        value={activeSection.text || ""}
+                        onChange={(nextHtml) => updateActiveSection("text", nextHtml)}
+                        placeholder="Optional section narrative, tables, or synthesis notes..."
+                        minHeight="140px"
+                      />
+                    ) : (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
+                        {activeSection.text || "—"}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -594,16 +654,21 @@ export default function BulletinStudio({ role, onNavigate }) {
             </div>
             <div className="space-y-4">
               {sections.map((s) => (
-                <div key={s.key} className="a4-paper rounded-xl bg-white p-8 shadow">
-                  <h4 className="font-serif text-xl font-bold text-[#10283f]">{s.title}</h4>
-                  {s.intro && <p className="mt-2 italic text-sm text-slate-600">{s.intro}</p>}
-                  {s.text && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{s.text}</p>}
-                  {(s.items || []).map((x, idx) => (
-                    <div key={idx} className="mt-3 rounded-lg border border-slate-200 p-3 text-sm">
-                      <span className="font-mono text-xs text-[#087f83]">{x.ref}</span>
-                      <p className="font-bold">{x.title}</p>
-                    </div>
-                  ))}
+                <div
+                  key={s.key}
+                  className={`a4-paper rounded-xl p-8 shadow ${
+                    s.type === "Cover Page" || s.type === "Back Cover"
+                      ? "bg-[#10283f] text-white"
+                      : "bg-white text-[#202b3a]"
+                  }`}
+                >
+                  <BulletinSectionRenderer
+                    section={s}
+                    allSections={sections}
+                    issue={currentBulletin}
+                    recordLookup={recordLookup}
+                    directoryMembers={directoryMembers}
+                  />
                 </div>
               ))}
             </div>

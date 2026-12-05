@@ -432,9 +432,20 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                   {selectedArticle.ref_code} · {selectedArticle.status}
                 </p>
                 <h2 className="mt-1 text-2xl font-bold text-[#10283f]">{selectedArticle.title}</h2>
-                <p className="text-xs text-slate-500">
-                  {selectedArticle.author_name} {selectedArticle.organization ? `· ${selectedArticle.organization}` : ""}
+                {selectedArticle.subtitle && (
+                  <p className="mt-0.5 text-sm font-medium text-slate-600">{selectedArticle.subtitle}</p>
+                )}
+                <p className="mt-1 text-xs text-slate-500">
+                  {selectedArticle.author_name}
+                  {selectedArticle.designation ? `, ${selectedArticle.designation}` : ""}
+                  {selectedArticle.organization ? ` · ${selectedArticle.organization}` : ""}
+                  {selectedArticle.coauthor_name ? ` · Co-author: ${selectedArticle.coauthor_name}` : ""}
                 </p>
+                {selectedArticle.linkedin_url && (
+                  <p className="mt-0.5 text-xs">
+                    <LinkText text={selectedArticle.linkedin_url} />
+                  </p>
+                )}
               </div>
               <button onClick={() => setSelectedArticle(null)} className="text-2xl text-slate-400">×</button>
             </div>
@@ -510,6 +521,12 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                 <div>
                   <p className="text-xs font-bold uppercase text-slate-500">References</p>
                   <p className="mt-1 whitespace-pre-wrap text-slate-700"><LinkText text={selectedArticle.reference_list} /></p>
+                </div>
+              )}
+              {selectedArticle.supporting_notes && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <p className="text-xs font-bold uppercase text-slate-500">About the Author / Supporting Notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700"><LinkText text={selectedArticle.supporting_notes} /></p>
                 </div>
               )}
 
@@ -628,6 +645,17 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     required
+                    placeholder="Enter main article title"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Article Subtitle</label>
+                  <input
+                    value={form.subtitle}
+                    onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
+                    placeholder="Optional subtitle (e.g. Why Pharma Must Fix Systems, Not Just People)"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -643,10 +671,40 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                 </div>
 
                 <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Co-Author Name</label>
+                  <input
+                    value={form.coauthor_name}
+                    onChange={(e) => setForm({ ...form, coauthor_name: e.target.value })}
+                    placeholder="Optional co-author"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Designation / Role</label>
+                  <input
+                    value={form.designation}
+                    onChange={(e) => setForm({ ...form, designation: e.target.value })}
+                    placeholder="e.g. Chief Technology Officer / Managing Director"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Organization</label>
                   <input
                     value={form.organization}
                     onChange={(e) => setForm({ ...form, organization: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Author LinkedIn URL</label>
+                  <LinkInput
+                    placeholder="https://www.linkedin.com/in/..."
+                    value={form.linkedin_url}
+                    onChange={(e) => setForm({ ...form, linkedin_url: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -708,6 +766,18 @@ export default function ArticleManager({ role, user, mode = "submissions" }) {
                   <LinkInput
                     value={form.coi_details}
                     onChange={(e) => setForm({ ...form, coi_details: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">About the Author / Editorial Bio</label>
+                  <LinkInput
+                    multiline
+                    rows={2}
+                    placeholder="Short author biography or editorial notes (optional)"
+                    value={form.supporting_notes}
+                    onChange={(e) => setForm({ ...form, supporting_notes: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                   />
                 </div>

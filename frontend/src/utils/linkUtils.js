@@ -1,15 +1,21 @@
 // Shared URL detection, normalization, and safe external opening helpers
 
-const URL_PATTERN = /\b((?:https?:\/\/|www\.)[^\s<>"'`]+)/gi;
+const URL_PATTERN =
+  /\b((?:https?:\/\/|www\.|(?:[a-z0-9-]+\.)+(?:com|org|net|gov|edu|in|co\.uk|uk|io)\/)[^\s<>"'`]+)/gi;
 const TRAILING_PUNCT_REGEX = /[.,;:!?\)\]]+$/;
 
 /**
- * Normalize a matched URL (prepends https:// for www. links) and verify safe scheme.
+ * Normalize a matched URL (prepends https:// for www. or bare-domain links) and verify safe scheme.
  */
 export function normalizeLinkUrl(rawUrl) {
   const trimmed = String(rawUrl || "").trim();
   if (!trimmed) return "";
-  const candidate = /^www\./i.test(trimmed) ? `https://${trimmed}` : trimmed;
+  const hasScheme = /^(https?:\/\/|mailto:)/i.test(trimmed);
+  const candidate = hasScheme
+    ? trimmed
+    : /^www\.|^(?:[a-z0-9-]+\.)+(?:com|org|net|gov|edu|in|co\.uk|uk|io)(?:\/|$)/i.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
   if (/^(https?:\/\/|mailto:)/i.test(candidate)) {
     return candidate;
   }

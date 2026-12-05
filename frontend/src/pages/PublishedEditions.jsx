@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getPublishedEditions } from "../services/api";
-import SafeHtml from "../components/SafeHtml";
-import LinkText from "../components/LinkText";
+import BulletinSectionRenderer from "../components/BulletinSectionRenderer";
+import { printBulletinContainerAsPdf } from "../utils/bulletinPdf";
 import Select from "../components/Select";
 
 export default function PublishedEditions() {
@@ -12,11 +12,12 @@ export default function PublishedEditions() {
   const [selected, setSelected] = useState(null);
   const [viewTab, setViewTab] = useState("read");
   const [loading, setLoading] = useState(true);
+  const editionPrintRef = useRef(null);
 
   useEffect(() => {
     getPublishedEditions()
       .then((res) => setEditions(res.editions || []))
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, []);
 
@@ -123,7 +124,14 @@ export default function PublishedEditions() {
                     onClick={() => {
                       setSelected(ed);
                       setViewTab("read");
-                      setTimeout(() => window.print(), 250);
+                      setTimeout(
+                        () =>
+                          printBulletinContainerAsPdf(
+                            editionPrintRef.current,
+                            `${ed.ref_code || "Bulletin"} - ${ed.bulletin_title}`
+                          ),
+                        250
+                      );
                     }}
                     className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
                   >
@@ -157,7 +165,12 @@ export default function PublishedEditions() {
                 ))}
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() =>
+                    printBulletinContainerAsPdf(
+                      editionPrintRef.current,
+                      `${selected.ref_code || "Bulletin"} - ${selected.bulletin_title}`
+                    )
+                  }
                   className="rounded-xl bg-[#10283f] px-4 py-2 text-xs font-bold text-white"
                 >
                   Print / Save as PDF
@@ -169,35 +182,25 @@ export default function PublishedEditions() {
             </div>
 
             {viewTab === "read" ? (
-              <div className="space-y-4">
+              <div ref={editionPrintRef} className="space-y-4">
                 {(selected.snapshot?.sections || []).map((sec, idx) => (
-                  <div key={idx} className="a4-paper rounded-xl bg-white p-8 shadow">
-                    <div className="mb-3 flex justify-between border-b border-slate-200 pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                  <div
+                    key={sec.key || idx}
+                    className={`a4-paper rounded-xl p-8 shadow ${sec.type === "Cover Page" || sec.type === "Back Cover"
+                      ? "bg-[#10283f] text-white"
+                      : "bg-white text-[#202b3a]"
+                      }`}
+                  >
+                    <div className="mb-3 flex justify-between border-b border-current/20 pb-2 text-[10px] font-bold uppercase tracking-widest opacity-70">
                       <span>Quality Learners™ Bulletin</span>
                       <span>{selected.ref_code || `Edition v${selected.edition_number}`}</span>
                     </div>
-                    <h2 className="font-serif text-2xl font-bold text-[#10283f]">{sec.title}</h2>
-                    {sec.content && <p className="mt-3 whitespace-pre-wrap text-sm"><LinkText text={sec.content} /></p>}
-                    {sec.text && <p className="mt-3 whitespace-pre-wrap text-sm"><LinkText text={sec.text} /></p>}
-                    {(sec.resolvedItems || sec.items || []).map((entry, i) => {
-                      const r = entry.record || entry;
-                      return (
-                        <div key={i} className="mt-4 rounded-xl border border-slate-200 p-4">
-                          <h3 className="text-lg font-bold text-[#10283f]">{r.title || r.title_or_company}</h3>
-                          {(r.author_name || r.author || r.speaker_name) && (
-                            <p className="text-xs font-semibold text-[#087f83]">
-                              {r.author_name || r.author || r.speaker_name}
-                            </p>
-                          )}
-                          {r.abstract && <p className="mt-2 italic text-xs text-slate-600">{r.abstract}</p>}
-                          {(r.content || r.summary || r.summary_observations || r.body) && (
-                            <div className="mt-2 text-sm text-slate-700">
-                              <SafeHtml html={r.content || r.summary || r.summary_observations || r.body} />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                    <BulletinSectionRenderer
+                      section={sec}
+                      allSections={selected.snapshot?.sections || []}
+                      issue={selected.snapshot?.issue || selected}
+                      directoryMembers={selected.snapshot?.directoryMembers || []}
+                    />
                   </div>
                 ))}
               </div>

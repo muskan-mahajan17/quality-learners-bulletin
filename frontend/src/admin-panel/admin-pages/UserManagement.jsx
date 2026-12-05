@@ -5,10 +5,19 @@ import {
   updateUserStatus,
   resetUserPassword,
   getAllRoles,
+  getDepartments,
 } from "../../services/api";
 import Select from "../../components/Select";
 import MultiSelect from "../../components/MultiSelect";
-import { CANONICAL_ROLES, MODULE_ACCESS, normalizeRole, normalizeRoles } from "../../utils/rbac";
+import {
+  CANONICAL_DEPARTMENTS,
+  CANONICAL_ROLES,
+  MODULE_ACCESS,
+  getUserDepartments,
+  normalizeDepartments,
+  normalizeRole,
+  normalizeRoles,
+} from "../../utils/rbac";
 
 function getUnlockedModules(selectedRoles) {
   const clean = normalizeRoles(selectedRoles);
@@ -33,6 +42,93 @@ function buildRoleOptions(dbRoles) {
     });
   }
   return Array.from(byCanonical.values());
+}
+
+function buildDepartmentOptions(dbDepartments, extraDepartments = []) {
+  const seen = new Set();
+  const list = [];
+  for (const name of CANONICAL_DEPARTMENTS) {
+    if (!seen.has(name)) {
+      seen.add(name);
+      list.push(name);
+    }
+  }
+  for (const d of dbDepartments || []) {
+    const name = String(typeof d === "string" ? d : d.department_name || "").trim();
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      list.push(name);
+    }
+  }
+  for (const extra of extraDepartments || []) {
+    const name = String(extra || "").trim();
+    if (name && name.toLowerCase() !== "general" && !seen.has(name)) {
+      seen.add(name);
+      list.push(name);
+    }
+  }
+  return list;
+}
+
+function MultiDepartmentSelector({
+  departments,
+  extraDepartments = [],
+  selectedDepartments,
+  onChange,
+  required = false,
+}) {
+  const deptOptions = useMemo(
+    () =>
+      buildDepartmentOptions(departments, extraDepartments).map((name) => ({
+        value: name,
+        label: name,
+        description: "",
+      })),
+    [departments, extraDepartments]
+  );
+  const cleanSelected = normalizeDepartments(selectedDepartments);
+  const allValues = deptOptions.map((o) => o.value);
+  const allSelected = allValues.length > 0 && allValues.every((d) => cleanSelected.includes(d));
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-slate-500">
+          {cleanSelected.length} of {deptOptions.length} departments selected
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onChange(allValues)}
+            disabled={allSelected}
+            className="rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-[11px] font-bold text-cyan-800 transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Select All Departments
+          </button>
+          {cleanSelected.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <MultiSelect
+        options={deptOptions}
+        value={cleanSelected}
+        onChange={(next) => onChange(normalizeDepartments(next))}
+        placeholder="Select one or more departments..."
+        searchPlaceholder="Search departments..."
+        itemPlural="departments"
+        emptyText="No matching departments"
+        required={required}
+      />
+    </div>
+  );
 }
 
 function MultiRoleSelector({ roles, selectedRoles, onChange }) {
@@ -106,10 +202,12 @@ function MultiRoleSelector({ roles, selectedRoles, onChange }) {
   );
 }
 
-function UserManagement({ users, setUsers, activePage }) {
+function UserManagement({ users, setUsers, activePage, departments: propDepartments = [] }) {
   const [roles, setRoles] = useState([]);
+  const [departments, setDepartments] = useState(propDepartments);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All");
+  const [departmentFilter, setDepartmentFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
   const [editUserObj, setEditUserObj] = useState(null);
   const [resetUser, setResetUser] = useState(null);
@@ -125,6 +223,7 @@ function UserManagement({ users, setUsers, activePage }) {
     username: "",
     fullName: "",
     email: "",
+    departments: [],
     roles: [],
     status: "Active",
     password: "",
@@ -138,9 +237,25 @@ function UserManagement({ users, setUsers, activePage }) {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (Array.isArray(propDepartments) && propDepartments.length > 0) {
+      setDepartments(propDepartments);
+    } else {
+      getDepartments()
+        .then((res) => setDepartments(res.departments || []))
+        .catch(() => {});
+    }
+  }, [propDepartments]);
+
+  const allDepartmentFilterOptions = useMemo(
+    () => buildDepartmentOptions(departments, users.flatMap((u) => getUserDepartments(u))),
+    [departments, users]
+  );
+
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
       const userRoles = normalizeRoles(user.roles?.length ? user.roles : user.role);
+      const userDepartments = getUserDepartments(user);
       const matchesStatus =
         activePage === "active-users"
           ? user.status === "Active"
@@ -149,26 +264,36 @@ function UserManagement({ users, setUsers, activePage }) {
           : true;
 
       const matchesRole = roleFilter === "All" || userRoles.includes(roleFilter);
+      const matchesDepartment =
+        departmentFilter === "All" || userDepartments.includes(departmentFilter);
 
       const matchesSearch =
-        `${user.username} ${user.fullName} ${user.email} ${userRoles.join(" ")}`
+        `${user.username} ${user.fullName} ${user.email} ${userRoles.join(" ")} ${userDepartments.join(" ")}`
           .toLowerCase()
           .includes(search.toLowerCase());
 
-      return matchesStatus && matchesRole && matchesSearch;
+      return matchesStatus && matchesRole && matchesDepartment && matchesSearch;
     });
-  }, [users, search, roleFilter, activePage]);
+  }, [users, search, roleFilter, departmentFilter, activePage]);
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
     const assignedRoles = normalizeRoles(formData.roles);
+    const assignedDepartments = normalizeDepartments(formData.departments);
+    if (assignedDepartments.length === 0) {
+      alert("Please select at least one department for this user.");
+      return;
+    }
     if (assignedRoles.length === 0) {
       alert("Please select at least one role for this user.");
       return;
     }
     try {
+      const departmentSummary = assignedDepartments.join(", ");
       const payload = {
         ...formData,
+        department: departmentSummary,
+        departments: assignedDepartments,
         role: assignedRoles[0],
         roles: assignedRoles,
       };
@@ -178,7 +303,8 @@ function UserManagement({ users, setUsers, activePage }) {
         username: formData.username,
         fullName: formData.fullName,
         email: formData.email,
-        department: "General",
+        department: departmentSummary,
+        departments: assignedDepartments,
         role: assignedRoles[0],
         roles: assignedRoles,
         status: formData.status,
@@ -187,7 +313,9 @@ function UserManagement({ users, setUsers, activePage }) {
       setFormData(emptyCreateForm);
       setShowCreatePassword(false);
       setShowForm(false);
-      setToastMsg(`User created with ${assignedRoles.length} role(s) and saved to MySQL!`);
+      setToastMsg(
+        `User created with ${assignedDepartments.length} department(s) and ${assignedRoles.length} role(s) and saved to MySQL!`
+      );
     } catch (error) {
       alert(error.message || "Failed to create user");
     }
@@ -197,15 +325,18 @@ function UserManagement({ users, setUsers, activePage }) {
     e.preventDefault();
     if (!editUserObj) return;
     const assignedRoles = normalizeRoles(editUserObj.roles?.length ? editUserObj.roles : editUserObj.role);
+    const assignedDepartments = normalizeDepartments(editUserObj.departments);
     if (assignedRoles.length === 0) {
       alert("Please assign at least one role.");
       return;
     }
     try {
+      const departmentSummary = assignedDepartments.join(", ") || "General";
       await updateUser(editUserObj.id, {
         fullName: editUserObj.fullName,
         email: editUserObj.email,
-        department: editUserObj.department,
+        department: departmentSummary,
+        departments: assignedDepartments,
         role: assignedRoles[0],
         roles: assignedRoles,
         status: editUserObj.status,
@@ -213,12 +344,19 @@ function UserManagement({ users, setUsers, activePage }) {
       setUsers((prev) =>
         prev.map((u) =>
           u.id === editUserObj.id
-            ? { ...u, ...editUserObj, role: assignedRoles[0], roles: assignedRoles }
+            ? {
+                ...u,
+                ...editUserObj,
+                department: departmentSummary,
+                departments: assignedDepartments,
+                role: assignedRoles[0],
+                roles: assignedRoles,
+              }
             : u
         )
       );
       setEditUserObj(null);
-      setToastMsg("User details & role permissions updated in MySQL!");
+      setToastMsg("User details, departments & role permissions updated in MySQL!");
     } catch (error) {
       alert(error.message || "Failed to update user");
     }
@@ -321,6 +459,16 @@ function UserManagement({ users, setUsers, activePage }) {
           <h3 className="font-bold text-slate-800">Registered Accounts ({filteredUsers.length})</h3>
           <div className="flex flex-wrap gap-3">
             <Select
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none"
+            >
+              <option value="All">All Departments</option>
+              {allDepartmentFilterOptions.map((deptName) => (
+                <option key={deptName} value={deptName}>{deptName}</option>
+              ))}
+            </Select>
+            <Select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none"
@@ -341,12 +489,13 @@ function UserManagement({ users, setUsers, activePage }) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="w-full min-w-[1050px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Username</th>
                 <th className="px-5 py-3.5">Full Name</th>
                 <th className="px-5 py-3.5">Email</th>
+                <th className="px-5 py-3.5">Department(s)</th>
                 <th className="px-5 py-3.5">Assigned Role(s)</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Actions</th>
@@ -355,11 +504,28 @@ function UserManagement({ users, setUsers, activePage }) {
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.map((user) => {
                 const userRoles = normalizeRoles(user.roles?.length ? user.roles : user.role);
+                const userDepts = getUserDepartments(user);
                 return (
                 <tr key={user.id} className="hover:bg-slate-50">
                   <td className="px-5 py-3.5 font-semibold text-slate-800">{user.username}</td>
                   <td className="px-5 py-3.5 text-slate-700">{user.fullName}</td>
                   <td className="px-5 py-3.5 text-slate-600">{user.email}</td>
+                  <td className="px-5 py-3.5">
+                    {userDepts.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {userDepts.map((dept) => (
+                          <span
+                            key={dept}
+                            className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-0.5 text-[11px] font-medium text-cyan-800"
+                          >
+                            {dept}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">General</span>
+                    )}
+                  </td>
                   <td className="px-5 py-3.5">
                     <div className="flex flex-wrap gap-1">
                       {userRoles.map((r) => (
@@ -389,6 +555,7 @@ function UserManagement({ users, setUsers, activePage }) {
                         setEditUserObj({
                           ...user,
                           roles: userRoles,
+                          departments: userDepts,
                         })
                       }
                       className="font-medium text-blue-600 hover:underline"
@@ -501,6 +668,17 @@ function UserManagement({ users, setUsers, activePage }) {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Department(s) * <span className="font-normal text-slate-400">(Multi-department allowed)</span>
+                  </label>
+                  <MultiDepartmentSelector
+                    departments={departments}
+                    selectedDepartments={formData.departments}
+                    onChange={(nextDepts) => setFormData({ ...formData, departments: nextDepts })}
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Assigned Roles & Permissions * <span className="font-normal text-slate-400">(Multi-role allowed)</span>
                   </label>
                   <MultiRoleSelector
@@ -562,6 +740,23 @@ function UserManagement({ users, setUsers, activePage }) {
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                   </Select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Department(s) <span className="font-normal text-slate-400">(Multi-department allowed)</span>
+                  </label>
+                  <MultiDepartmentSelector
+                    departments={departments}
+                    extraDepartments={getUserDepartments(editUserObj)}
+                    selectedDepartments={editUserObj.departments || []}
+                    onChange={(nextDepts) =>
+                      setEditUserObj({
+                        ...editUserObj,
+                        departments: nextDepts,
+                        department: nextDepts.join(", ") || "General",
+                      })
+                    }
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">

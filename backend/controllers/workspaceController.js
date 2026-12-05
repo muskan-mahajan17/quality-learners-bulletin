@@ -54,6 +54,49 @@ const createContentRecord = async (req, res) => {
   }
 };
 
+const updateContentRecord = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { bulletin_id, content_type, title, owner_name, source_info, body } = req.body;
+    const [rows] = await pool.execute("SELECT * FROM content_library WHERE id = ?", [id]);
+    if (!rows.length) return res.status(404).json({ success: false, message: "Record not found." });
+    if (!content_type || !String(title || "").trim() || !String(source_info || "").trim() || !String(body || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Content type, title, source/reference information, and body are required.",
+      });
+    }
+    const existing = rows[0];
+    const history = [...safeJson(existing.history_json, []), { message: "Content record updated", by: req.user.fullName, at: new Date().toISOString() }];
+    await pool.execute(
+      `UPDATE content_library SET
+        bulletin_id = ?,
+        content_type = ?,
+        title = ?,
+        owner_name = ?,
+        source_info = ?,
+        body = ?,
+        version_number = version_number + 1,
+        history_json = ?
+       WHERE id = ?`,
+      [
+        bulletin_id ? Number(bulletin_id) : null,
+        content_type,
+        String(title).trim(),
+        owner_name || existing.owner_name || req.user.fullName,
+        String(source_info).trim(),
+        String(body).trim(),
+        JSON.stringify(history),
+        id,
+      ]
+    );
+    const [updated] = await pool.execute("SELECT * FROM content_library WHERE id = ?", [id]);
+    return res.status(200).json({ success: true, message: "Content record updated.", record: updated[0] });
+  } catch {
+    return res.status(500).json({ success: false, message: "Failed to update content record." });
+  }
+};
+
 const reviewContentRecord = async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -87,15 +130,37 @@ const getSessions = async (req, res) => {
 
 const createSession = async (req, res) => {
   try {
-    const { ref_code, bulletin_id, title, speaker_name, speaker_id, designation, organization, session_date, session_type, season, session_number, key_message, summary, learnings, regulatory_learning, reflection, source_info } = req.body;
+    const {
+      ref_code,
+      bulletin_id,
+      title,
+      speaker_name,
+      speaker_id,
+      designation,
+      organization,
+      session_date,
+      session_type,
+      season,
+      session_number,
+      key_message,
+      summary,
+      learnings,
+      regulatory_learning,
+      reflection,
+      source_info,
+      speaker_linkedin,
+      is_scheduled_preview,
+      preview_note,
+    } = req.body;
     if (!title || !speaker_name || !summary) {
       return res.status(400).json({ success: false, message: "Title, speaker name, and summary are required." });
     }
-    if (session_date) {
+    const isPreview = Boolean(is_scheduled_preview) || session_type === "Scheduled Preview";
+    if (session_date && isPreview) {
       const now = new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
       if (String(session_date).slice(0, 10) < todayStr) {
-        return res.status(400).json({ success: false, message: "Session date cannot be in the past. Select today or a future date." });
+        return res.status(400).json({ success: false, message: "Scheduled preview date cannot be in the past." });
       }
     }
     const [cnt] = await pool.execute("SELECT COUNT(*) AS c FROM learning_journey");
@@ -103,14 +168,103 @@ const createSession = async (req, res) => {
     const history = [{ message: "Session created", by: req.user.fullName, at: new Date().toISOString() }];
     const [resInsert] = await pool.execute(
       `INSERT INTO learning_journey
-        (ref_code, bulletin_id, title, speaker_name, speaker_id, designation, organization, session_date, session_type, season, session_number, key_message, summary, learnings, regulatory_learning, reflection, source_info, status, history_json, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Draft', ?, ?)`,
-      [refCode, bulletin_id || null, title.trim(), speaker_name.trim(), speaker_id || null, designation || null, organization || null, session_date || null, session_type || "Mentor Talk", season || null, session_number || null, key_message || null, summary, learnings || null, regulatory_learning || null, reflection || null, source_info || null, JSON.stringify(history), req.user.id]
+        (ref_code, bulletin_id, title, speaker_name, speaker_id, designation, organization, session_date, session_type, season, session_number, key_message, summary, learnings, regulatory_learning, reflection, source_info, speaker_linkedin, is_scheduled_preview, preview_note, status, history_json, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Draft', ?, ?)`,
+      [
+        refCode,
+        bulletin_id || null,
+        title.trim(),
+        speaker_name.trim(),
+        speaker_id || null,
+        designation || null,
+        organization || null,
+        session_date || null,
+        session_type || "Mentor Talk",
+        season || null,
+        session_number || null,
+        key_message || null,
+        summary,
+        learnings || null,
+        regulatory_learning || null,
+        reflection || null,
+        source_info || null,
+        speaker_linkedin || null,
+        isPreview ? 1 : 0,
+        preview_note || null,
+        JSON.stringify(history),
+        req.user.id,
+      ]
     );
     const [rows] = await pool.execute("SELECT * FROM learning_journey WHERE id = ?", [resInsert.insertId]);
     return res.status(201).json({ success: true, message: "Session saved.", session: rows[0] });
   } catch {
     return res.status(500).json({ success: false, message: "Failed to save session." });
+  }
+};
+
+const updateSession = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [rows] = await pool.execute("SELECT * FROM learning_journey WHERE id = ?", [id]);
+    if (!rows.length) return res.status(404).json({ success: false, message: "Session not found." });
+    const existing = rows[0];
+    const b = req.body;
+    if (!b.title || !b.speaker_name || !b.summary) {
+      return res.status(400).json({ success: false, message: "Title, speaker name, and summary are required." });
+    }
+    const isPreview = Boolean(b.is_scheduled_preview) || b.session_type === "Scheduled Preview";
+    const history = [...safeJson(existing.history_json, []), { message: "Session updated", by: req.user.fullName, at: new Date().toISOString() }];
+    await pool.execute(
+      `UPDATE learning_journey SET
+        ref_code = ?,
+        bulletin_id = ?,
+        title = ?,
+        speaker_name = ?,
+        designation = ?,
+        organization = ?,
+        session_date = ?,
+        session_type = ?,
+        season = ?,
+        session_number = ?,
+        key_message = ?,
+        summary = ?,
+        learnings = ?,
+        regulatory_learning = ?,
+        reflection = ?,
+        source_info = ?,
+        speaker_linkedin = ?,
+        is_scheduled_preview = ?,
+        preview_note = ?,
+        history_json = ?
+       WHERE id = ?`,
+      [
+        b.ref_code?.trim() || existing.ref_code,
+        b.bulletin_id || null,
+        b.title.trim(),
+        b.speaker_name.trim(),
+        b.designation || null,
+        b.organization || null,
+        b.session_date || null,
+        b.session_type || "Mentor Talk",
+        b.season || null,
+        b.session_number || null,
+        b.key_message || null,
+        b.summary,
+        b.learnings || null,
+        b.regulatory_learning || null,
+        b.reflection || null,
+        b.source_info || null,
+        b.speaker_linkedin || null,
+        isPreview ? 1 : 0,
+        b.preview_note || null,
+        JSON.stringify(history),
+        id,
+      ]
+    );
+    const [updated] = await pool.execute("SELECT * FROM learning_journey WHERE id = ?", [id]);
+    return res.status(200).json({ success: true, message: "Session updated.", session: updated[0] });
+  } catch {
+    return res.status(500).json({ success: false, message: "Failed to update session." });
   }
 };
 
@@ -167,21 +321,14 @@ const createRegulatory = async (req, res) => {
     if (!b.title_or_company || !b.agency_or_authority || !b.summary_observations) {
       return res.status(400).json({ success: false, message: "Title/company, authority/agency, and observations/decision are required." });
     }
-    if (b.event_date) {
-      const now = new Date();
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      if (String(b.event_date).slice(0, 10) < todayStr) {
-        return res.status(400).json({ success: false, message: "Event date cannot be in the past. Select today or a future date." });
-      }
-    }
     const [cnt] = await pool.execute("SELECT COUNT(*) AS c FROM regulatory_updates WHERE region_type = ?", [region]);
     const refCode = `${region === "Global" ? "FDA" : "IND"}-${String(Number(cnt[0].c) + 1).padStart(3, "0")}`;
     const history = [{ message: "Record created", by: req.user.fullName, at: new Date().toISOString() }];
 
     const [resInsert] = await pool.execute(
       `INSERT INTO regulatory_updates
-        (ref_code, region_type, bulletin_id, title_or_company, agency_or_authority, event_date, marcs_cms, fei_number, inspection_dates, country, product_category, regulation_theme, legal_status, summary_observations, action_taken, impact, key_learning, learn_note, unlearn_note, relearn_note, expected_action, proactive_rec, source_url, source_ref, previous_ref, status, history_json, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Unverified', ?, ?)`,
+        (ref_code, region_type, bulletin_id, title_or_company, agency_or_authority, event_date, marcs_cms, fei_number, inspection_dates, country, product_category, regulation_theme, legal_status, summary_observations, action_taken, impact, key_learning, learn_note, unlearn_note, relearn_note, expected_action, proactive_rec, source_url, source_ref, previous_ref, major_deficiencies, contributor_credit, status, history_json, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Unverified', ?, ?)`,
       [
         refCode,
         region,
@@ -208,6 +355,8 @@ const createRegulatory = async (req, res) => {
         b.source_url || null,
         b.source_ref || null,
         b.previous_ref || null,
+        b.major_deficiencies || null,
+        b.contributor_credit || null,
         JSON.stringify(history),
         req.user.id,
       ]
@@ -216,6 +365,83 @@ const createRegulatory = async (req, res) => {
     return res.status(201).json({ success: true, message: "Regulatory record created.", record: rows[0] });
   } catch {
     return res.status(500).json({ success: false, message: "Failed to create regulatory record." });
+  }
+};
+
+const updateRegulatory = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [rows] = await pool.execute("SELECT * FROM regulatory_updates WHERE id = ?", [id]);
+    if (!rows.length) return res.status(404).json({ success: false, message: "Record not found." });
+    const existing = rows[0];
+    const b = req.body;
+    if (!b.title_or_company || !b.agency_or_authority || !b.summary_observations) {
+      return res.status(400).json({ success: false, message: "Title/company, authority/agency, and observations/decision are required." });
+    }
+    const history = [...safeJson(existing.history_json, []), { message: "Record updated", by: req.user.fullName, at: new Date().toISOString() }];
+    await pool.execute(
+      `UPDATE regulatory_updates SET
+        bulletin_id = ?,
+        title_or_company = ?,
+        agency_or_authority = ?,
+        event_date = ?,
+        marcs_cms = ?,
+        fei_number = ?,
+        inspection_dates = ?,
+        country = ?,
+        product_category = ?,
+        regulation_theme = ?,
+        legal_status = ?,
+        summary_observations = ?,
+        action_taken = ?,
+        impact = ?,
+        key_learning = ?,
+        learn_note = ?,
+        unlearn_note = ?,
+        relearn_note = ?,
+        expected_action = ?,
+        proactive_rec = ?,
+        source_url = ?,
+        source_ref = ?,
+        previous_ref = ?,
+        major_deficiencies = ?,
+        contributor_credit = ?,
+        history_json = ?
+       WHERE id = ?`,
+      [
+        b.bulletin_id || null,
+        b.title_or_company.trim(),
+        b.agency_or_authority.trim(),
+        b.event_date || null,
+        b.marcs_cms || null,
+        b.fei_number || null,
+        b.inspection_dates || null,
+        b.country || null,
+        b.product_category || null,
+        b.regulation_theme || null,
+        b.legal_status || null,
+        b.summary_observations,
+        b.action_taken || null,
+        b.impact || null,
+        b.key_learning || null,
+        b.learn_note || null,
+        b.unlearn_note || null,
+        b.relearn_note || null,
+        b.expected_action || null,
+        b.proactive_rec || null,
+        b.source_url || null,
+        b.source_ref || null,
+        b.previous_ref || null,
+        b.major_deficiencies || null,
+        b.contributor_credit || null,
+        JSON.stringify(history),
+        id,
+      ]
+    );
+    const [updated] = await pool.execute("SELECT * FROM regulatory_updates WHERE id = ?", [id]);
+    return res.status(200).json({ success: true, message: "Regulatory record updated.", record: updated[0] });
+  } catch {
+    return res.status(500).json({ success: false, message: "Failed to update regulatory record." });
   }
 };
 
@@ -231,9 +457,9 @@ const verifyRegulatory = async (req, res) => {
       return res.status(404).json({ success: false, message: "Record not found." });
     }
     const r = rows[0];
-    if (r.region_type === "Global" && !r.source_url) {
+    if (r.region_type === "Global" && !r.source_url && !r.source_ref) {
       await conn.rollback();
-      return res.status(400).json({ success: false, message: "Source document URL is required before verifying." });
+      return res.status(400).json({ success: false, message: "Source document URL or reference status note is required before verifying." });
     }
     if (r.region_type === "Indian" && !r.source_ref && !r.source_url) {
       await conn.rollback();
@@ -598,12 +824,15 @@ const exportBackup = async (req, res) => {
 module.exports = {
   getContentLibrary,
   createContentRecord,
+  updateContentRecord,
   reviewContentRecord,
   getSessions,
   createSession,
+  updateSession,
   reviewSession,
   getRegulatory,
   createRegulatory,
+  updateRegulatory,
   verifyRegulatory,
   approveRegulatory,
   carryForwardIndian,

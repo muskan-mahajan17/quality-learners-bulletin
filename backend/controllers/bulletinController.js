@@ -6,11 +6,19 @@ const DEFAULT_SECTIONS = [
   { key: "cover", type: "Cover Page", title: "Cover Page", template: "Executive Cover", heading: "lined", table: "standard", breakPage: false, intro: "", text: "", pageRef: "", items: [] },
   { key: "about", type: "About This Issue", title: "About This Issue", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
   { key: "toc", type: "Table of Contents", title: "Table of Contents", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
-  { key: "editors-note", type: "Editor's Note", title: "Editor's Note", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
-  { key: "featured", type: "Featured Articles", title: "Featured Articles", template: "Long-Form Technical Article", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
-  { key: "sunday", type: "QL Sunday Learning Journey", title: "QL Sunday Learning Journey", template: "Session Summary", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
-  { key: "global", type: "Global Regulatory Intelligence", title: "Global Regulatory Intelligence", template: "Regulatory Intelligence Table", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
-  { key: "indian", type: "Indian Regulatory Intelligence", title: "Indian Regulatory Intelligence", template: "Regulatory Intelligence Table", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "exec-summary", type: "Executive Summary", title: "1. Executive Summary", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "purpose-scope", type: "Purpose and Scope", title: "2. Purpose and Scope", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "key-themes", type: "Key Themes and Findings", title: "3. Key Themes and Findings", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "editors-note", type: "Editor's Note", title: "4. Editor's Note & Theme of the Month", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "featured", type: "Featured Articles", title: "5. Featured Technical Articles", template: "Long-Form Technical Article", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "sunday", type: "QL Sunday Learning Journey", title: "6. QL Sunday Learning Journey — Session Summaries", template: "Session Summary", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "global", type: "Global Regulatory Intelligence", title: "7. Global Regulatory Intelligence", template: "Regulatory Intelligence Table", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "indian", type: "Indian Regulatory Intelligence", title: "8. Indian Regulatory Intelligence", template: "Regulatory Intelligence Table", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "member-contrib", type: "Member Contributions", title: "9. Member Contributions", template: "Long-Form Technical Article", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "recommendations", type: "Practical Implications and Recommendations", title: "10. Practical Implications and Recommendations", template: "Editorial Introduction", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "appendix-a", type: "Appendix A — Case Reference Index", title: "Appendix A — Case Reference Index", template: "References Page", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "appendix-b", type: "Appendix B — Consolidated References", title: "Appendix B — Consolidated References", template: "References Page", heading: "lined", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
+  { key: "appendix-c", type: "Appendix C — Editorial and Publication Team", title: "Appendix C — Editorial and Publication Team", template: "Editorial Team Page", heading: "lined", table: "banded", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
   { key: "back", type: "Back Cover", title: "Back Cover", template: "Back Cover", heading: "standard", table: "standard", breakPage: true, intro: "", text: "", pageRef: "", items: [] },
 ];
 
@@ -65,7 +73,14 @@ async function computeQualityChecks(bulletinRow) {
       add("Blocker", `sec-title-${sec.key}`, "A section is missing its title.");
     }
     if (
-      !["Cover Page", "About This Issue", "Back Cover", "Table of Contents"].includes(sec.type) &&
+      ![
+        "Cover Page",
+        "About This Issue",
+        "Back Cover",
+        "Table of Contents",
+        "Appendix A — Case Reference Index",
+        "Appendix C — Editorial and Publication Team",
+      ].includes(sec.type) &&
       (!sec.items || sec.items.length === 0) &&
       (!sec.text || !sec.text.trim() || sec.text.trim() === "—") &&
       (!sec.intro || !sec.intro.trim())
@@ -182,6 +197,10 @@ const createBulletin = async (req, res) => {
       cover_message,
       editorial_theme,
       description,
+      revision_code,
+      readership,
+      editorial_method,
+      disclaimer,
     } = req.body;
 
     if (!bulletin_title || !theme || !planned_date || !submission_deadline || !review_deadline) {
@@ -249,8 +268,8 @@ const createBulletin = async (req, res) => {
 
     const [result] = await pool.execute(
       `INSERT INTO bulletins
-        (ref_code, issue_number, bulletin_title, edition_name, theme, pub_month, pub_year, planned_date, submission_deadline, review_deadline, chief_name, editorial_team, cover_message, editorial_theme, description, status, created_by, layout_json, layout_stage, history_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Draft', ?, ?, 'Under Assembly', ?)`,
+        (ref_code, issue_number, bulletin_title, edition_name, theme, pub_month, pub_year, planned_date, submission_deadline, review_deadline, chief_name, editorial_team, cover_message, editorial_theme, description, revision_code, readership, editorial_method, disclaimer, status, created_by, layout_json, layout_stage, history_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Draft', ?, ?, 'Under Assembly', ?)`,
       [
         resolvedRef,
         nextNum,
@@ -267,6 +286,10 @@ const createBulletin = async (req, res) => {
         cover_message ? String(cover_message).trim() : null,
         editorial_theme || null,
         description || null,
+        revision_code ? String(revision_code).trim() : "R01",
+        readership ? String(readership).trim() : null,
+        editorial_method ? String(editorial_method).trim() : "Learn • Un-Learn • Re-Learn™",
+        disclaimer ? String(disclaimer).trim() : null,
         req.user.id,
         JSON.stringify(DEFAULT_SECTIONS),
         JSON.stringify(history),
@@ -316,6 +339,10 @@ const updateBulletin = async (req, res) => {
       cover_message,
       editorial_theme,
       description,
+      revision_code,
+      readership,
+      editorial_method,
+      disclaimer,
     } = req.body;
 
     const now = new Date();
@@ -381,6 +408,10 @@ const updateBulletin = async (req, res) => {
         cover_message = ?,
         editorial_theme = ?,
         description = ?,
+        revision_code = ?,
+        readership = ?,
+        editorial_method = ?,
+        disclaimer = ?,
         design_confirmed = 0,
         history_json = ?
        WHERE id = ?`,
@@ -397,6 +428,10 @@ const updateBulletin = async (req, res) => {
         cover_message ?? existing.cover_message,
         editorial_theme ?? existing.editorial_theme,
         description ?? existing.description,
+        revision_code ?? existing.revision_code,
+        readership ?? existing.readership,
+        editorial_method ?? existing.editorial_method,
+        disclaimer ?? existing.disclaimer,
         JSON.stringify(history),
         id,
       ]
@@ -968,21 +1003,32 @@ const finalBulletinDecision = async (req, res) => {
         snapshotSections.push({ ...sec, resolvedItems });
       }
 
+      const [dirRows] = await conn.execute(
+        "SELECT * FROM contributors_directory WHERE status = 'Active' ORDER BY id ASC"
+      );
+
       const editionNum = b.proof_version || b.issue_number || 1;
       const snapshot = {
         issue: {
           id: b.id,
           ref_code: b.ref_code,
           issue_number: b.issue_number,
+          revision_code: b.revision_code || "R01",
           bulletin_title: b.bulletin_title,
           theme: b.theme,
           pub_month: b.pub_month,
           pub_year: b.pub_year,
+          planned_date: b.planned_date,
           chief_name: b.chief_name,
           editorial_team: b.editorial_team,
           cover_message: b.cover_message,
+          editorial_theme: b.editorial_theme,
           description: b.description,
+          readership: b.readership,
+          editorial_method: b.editorial_method || "Learn • Un-Learn • Re-Learn™",
+          disclaimer: b.disclaimer,
         },
+        directoryMembers: dirRows,
         version: editionNum,
         published_by: req.user.fullName,
         published_at: new Date().toISOString(),

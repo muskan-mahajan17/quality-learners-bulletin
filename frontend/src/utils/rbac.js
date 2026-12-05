@@ -11,6 +11,51 @@ export const CANONICAL_ROLES = [
   "Reader",
 ];
 
+export const CANONICAL_DEPARTMENTS = [
+  "Research and Development — Small Molecules",
+  "Research and Development — Large Molecules and Biotechnology",
+  "Manufacturing",
+  "Quality Assurance",
+  "Quality Control",
+  "Microbiology",
+  "Regulatory Affairs — Indian Drug Laws and Regulations",
+  "Regulatory Affairs — International",
+  "AI and Digital",
+  "Engineering",
+  "Leadership",
+];
+
+export function normalizeDepartments(departmentsInput) {
+  const rawList = Array.isArray(departmentsInput)
+    ? departmentsInput
+    : typeof departmentsInput === "string"
+      ? departmentsInput.split(",")
+      : departmentsInput
+        ? [departmentsInput]
+        : [];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    const clean = String(item || "").trim();
+    if (!clean || clean.toLowerCase() === "general") continue;
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function getUserDepartments(userOrDepts) {
+  if (!userOrDepts) return [];
+  if (typeof userOrDepts === "object" && !Array.isArray(userOrDepts)) {
+    return normalizeDepartments(
+      userOrDepts.departments?.length ? userOrDepts.departments : userOrDepts.department
+    );
+  }
+  return normalizeDepartments(userOrDepts);
+}
+
 const ROLE_ALIASES = {
   Admin: "System Administrator",
   "System Administrator": "System Administrator",

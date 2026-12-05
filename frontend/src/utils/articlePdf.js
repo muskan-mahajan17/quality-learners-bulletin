@@ -26,8 +26,8 @@ export function exportArticlePdf(article) {
       <section class="block">
         <div class="label">Editorial Comments</div>
         ${article.comments
-          .map(
-            (c) => `
+      .map(
+        (c) => `
           <div class="card">
             <div class="card-head">
               <strong>${escapeHtml(c.section_name || "Body")} · ${escapeHtml(c.author_name || "Reviewer")} (${escapeHtml(c.author_role || "")})</strong>
@@ -35,8 +35,8 @@ export function exportArticlePdf(article) {
             </div>
             <p class="small">${escapeHtml(c.comment_text || "")}</p>
           </div>`
-          )
-          .join("")}
+      )
+      .join("")}
       </section>`
     : "";
 
@@ -46,17 +46,17 @@ export function exportArticlePdf(article) {
         <div class="label">Review Timeline & E-Signatures</div>
         <ul class="timeline">
           ${article.history
-            .slice()
-            .reverse()
-            .map(
-              (h) => `
+      .slice()
+      .reverse()
+      .map(
+        (h) => `
             <li>
               <strong>${escapeHtml(h.message || "")}</strong>
               <span class="muted">${escapeHtml(h.by || "")}${h.at ? ` · ${escapeHtml(new Date(h.at).toLocaleString())}` : ""}</span>
               ${h.note ? `<div class="note">${escapeHtml(h.note)}</div>` : ""}
             </li>`
-            )
-            .join("")}
+      )
+      .join("")}
         </ul>
       </section>`
     : "";
@@ -209,34 +209,40 @@ export function exportArticlePdf(article) {
     ${article.keywords ? `<div class="keywords">Keywords: ${escapeHtml(article.keywords)}</div>` : ""}
   </header>
 
-  ${
-    article.abstract
+  ${article.abstract
       ? `<section class="block abstract">
           <div class="label">Abstract</div>
           <div class="ql-rich">${toDisplayHtml(article.abstract)}</div>
         </section>`
       : ""
-  }
+    }
 
   <section class="block">
     <div class="label">Manuscript Body</div>
     <div class="ql-rich">${bodyHtml}</div>
   </section>
 
-  ${
-    article.reference_list
+  ${article.reference_list
       ? `<section class="block">
           <div class="label">References</div>
           <div class="ql-rich prewrap">${toDisplayHtml(article.reference_list)}</div>
         </section>`
       : ""
-  }
+    }
 
-  ${
-    article.coi_details
+  ${article.coi_details
       ? `<section class="block">
           <div class="label">Conflict of Interest Disclosure</div>
           <div class="ql-rich prewrap">${toDisplayHtml(article.coi_details)}</div>
+        </section>`
+      : ""
+    }
+
+  ${
+    article.supporting_notes
+      ? `<section class="block">
+          <div class="label">About the Author</div>
+          <div class="ql-rich prewrap">${toDisplayHtml(article.supporting_notes)}</div>
         </section>`
       : ""
   }

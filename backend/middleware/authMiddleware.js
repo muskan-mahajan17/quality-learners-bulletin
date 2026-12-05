@@ -33,6 +33,7 @@ const verifyToken = async (req, res, next) => {
       fullName: user.full_name,
       email: user.email,
       department: user.department,
+      departments: user.departments || [],
       role: canonicalRole,
       rawRole: user.role,
       canonicalRole,
