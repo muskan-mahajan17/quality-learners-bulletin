@@ -238,14 +238,13 @@ export function exportArticlePdf(article) {
       : ""
     }
 
-  ${
-    article.supporting_notes
+  ${article.supporting_notes
       ? `<section class="block">
           <div class="label">About the Author</div>
           <div class="ql-rich prewrap">${toDisplayHtml(article.supporting_notes)}</div>
         </section>`
       : ""
-  }
+    }
 
   ${commentsHtml}
   ${historyHtml}

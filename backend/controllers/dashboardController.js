@@ -1,4 +1,4 @@
-const { pool } = require("../config/db");
+  const { pool } = require("../config/db");
 
 const getDashboardStats = async (req, res) => {
   try {
