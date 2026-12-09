@@ -1,1 +1,789 @@
 @import "tailwindcss";
+
+:root {
+  --ql-bg: #f4f7fa;
+  --ql-surface: #ffffff;
+  --ql-surface-alt: #f8fbfc;
+  --ql-border: #e2e8f0;
+  --ql-text: #10283f;
+  --ql-muted: #566a7d;
+}
+
+:root.dark {
+  --ql-bg: #0b1622;
+  --ql-surface: #132234;
+  --ql-surface-alt: #182c42;
+  --ql-border: #263c54;
+  --ql-text: #e6f0f8;
+  --ql-muted: #98aec2;
+}
+
+body {
+  background-color: var(--ql-bg);
+  color: var(--ql-text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Global Dark Mode overrides across workspace & admin Tailwind classes */
+:root.dark .bg-white,
+:root.dark .bg-white\/95,
+:root.dark .bg-white\/90 {
+  background-color: #132234 !important;
+}
+
+:root.dark .bg-\[\#f4f7fa\],
+:root.dark .bg-\[\#f4f7fb\],
+:root.dark .bg-\[\#f8fbfa\],
+:root.dark .bg-slate-50,
+:root.dark .bg-slate-100,
+:root.dark .bg-\[\#f6faf8\],
+:root.dark .bg-\[\#f0faf6\],
+:root.dark .bg-\[\#f7f9fc\] {
+  background-color: #0e1a28 !important;
+}
+
+:root.dark .border-slate-200,
+:root.dark .border-slate-100,
+:root.dark .border-slate-300,
+:root.dark .border-\[\#e5eeeb\],
+:root.dark .border-\[\#e6efeb\],
+:root.dark .border-\[\#e5eaf0\],
+:root.dark .border-\[\#e1e8ef\],
+:root.dark .border-\[\#dce4ed\] {
+  border-color: #263c54 !important;
+}
+
+:root.dark .text-slate-900,
+:root.dark .text-slate-800,
+:root.dark .text-slate-700,
+:root.dark .text-\[\#10283f\],
+:root.dark .text-\[\#172f4f\],
+:root.dark .text-\[\#173d42\],
+:root.dark .text-\[\#284b49\] {
+  color: #e8f1f8 !important;
+}
+
+:root.dark .text-slate-600,
+:root.dark .text-slate-500,
+:root.dark .text-slate-400,
+:root.dark .text-\[\#536d69\],
+:root.dark .text-\[\#52657c\],
+:root.dark .text-\[\#839895\],
+:root.dark .text-\[\#8a9d98\] {
+  color: #9cb2c6 !important;
+}
+
+:root.dark input:not([type="checkbox"]):not([type="radio"]),
+:root.dark textarea {
+  background-color: #0d1926 !important;
+  color: #e8f1f8 !important;
+  border-color: #2b435e !important;
+}
+
+:root.dark table thead,
+:root.dark thead {
+  background-color: #16293e !important;
+  color: #b4c8da !important;
+}
+
+:root.dark tbody tr:hover {
+  background-color: #182c42 !important;
+}
+
+/* Preserve A4 paper preview readability in dark mode */
+:root.dark .a4-paper {
+  background-color: #ffffff !important;
+  color: #202b3a !important;
+}
+:root.dark .a4-paper * {
+  color: inherit;
+}
+
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(174, 229, 213, 0.28) transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(174, 229, 213, 0.28);
+  border-radius: 20px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(174, 229, 213, 0.55);
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+}
+
+/* Rich text / formatted HTML article typography */
+.ql-editor-surface:empty::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.ql-rich {
+  line-height: 1.68;
+  word-break: break-word;
+}
+
+.ql-rich h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.45rem;
+}
+
+.ql-rich h3 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin-top: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.ql-rich h4 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  margin-top: 0.7rem;
+  margin-bottom: 0.3rem;
+}
+
+.ql-rich p {
+  margin-bottom: 0.65rem;
+}
+
+.ql-rich p:last-child {
+  margin-bottom: 0;
+}
+
+.ql-rich ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.ql-rich ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.ql-rich li {
+  margin-bottom: 0.25rem;
+}
+
+.ql-rich blockquote {
+  border-left: 4px solid #087f83;
+  background-color: #f0fdfa;
+  padding: 0.55rem 0.9rem;
+  margin: 0.7rem 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+  font-style: italic;
+}
+
+.ql-rich a {
+  color: #2563eb;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ql-rich a:hover {
+  color: #1d4ed8;
+}
+
+.ql-rich table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+}
+
+.ql-rich th,
+.ql-rich td {
+  border: 1px solid #cbd5e1;
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+
+.ql-rich th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+}
+
+.ql-rich pre {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  overflow-x: auto;
+  margin: 0.65rem 0;
+  font-size: 0.82rem;
+}
+
+.ql-rich code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.ql-rich hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 0.9rem 0;
+}
+
+.ql-rich img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem 0;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+}
+
+:root.dark .ql-rich blockquote {
+  background-color: #13283d !important;
+  border-left-color: #2dd4bf !important;
+}
+
+:root.dark .ql-rich th {
+  background-color: #182c42 !important;
+}
+
+:root.dark .ql-rich th,
+:root.dark .ql-rich td {
+  border-color: #2a415b !important;
+}
+
+:root.dark .ql-rich a {
+  color: #2dd4bf !important;
+}
+
+:root.dark .a4-paper .ql-rich th {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+:root.dark .a4-paper .ql-rich td,
+:root.dark .a4-paper .ql-rich th {
+  border-color: #cbd5e1 !important;
+}
+
+:root.dark .a4-paper .ql-rich blockquote {
+  background-color: #f0fdfa !important;
+  color: #1e293b !important;
+}
+
+/* Global professional styling for all dropdowns (<select>) across the project */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 2.5rem;
+  font-weight: 500;
+  color: #10283f;
+  background-color: #ffffff;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%23475569' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #ffffff 0%, #f8fbfc 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 0.75rem center, 0 0;
+  background-size: 1rem 1rem, 100% 100%;
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(16, 40, 63, 0.05);
+  cursor: pointer;
+  text-overflow: ellipsis;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+select:not([multiple]):not(:disabled):hover {
+  border-color: #0d9488;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%23087f83' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #ffffff 0%, #f3faf9 100%);
+  box-shadow: 0 2px 6px rgba(8, 127, 131, 0.09);
+}
+
+select:not([multiple]):focus,
+select:not([multiple]):focus-visible {
+  outline: none;
+  border-color: #087f83;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%23087f83' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+  box-shadow:
+    0 0 0 3px rgba(8, 127, 131, 0.15),
+    0 2px 8px rgba(8, 127, 131, 0.1);
+}
+
+select:not([multiple]):disabled {
+  background-color: #f1f5f9;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%2394a3b8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color: #94a3b8;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+select option {
+  background-color: #ffffff;
+  color: #10283f;
+  font-weight: 500;
+  padding: 0.45rem 0.65rem;
+}
+
+select option:checked {
+  background-color: #e6f6f5;
+  color: #065f63;
+  font-weight: 600;
+}
+
+/* Dark mode dropdown styling */
+:root.dark select:not([multiple]) {
+  color: #e8f1f8;
+  background-color: #0f1d2d;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%2398aec2' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #122336 0%, #0d1926 100%);
+  border-color: #2b435e;
+  box-shadow: 0 1px 2px rgba(2, 6, 14, 0.35);
+}
+
+:root.dark select:not([multiple]):not(:disabled):hover {
+  border-color: #2dd4bf !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%235eead4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #162a40 0%, #0f1f30 100%);
+}
+
+:root.dark select:not([multiple]):focus,
+:root.dark select:not([multiple]):focus-visible {
+  border-color: #2dd4bf !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%235eead4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #162a40 0%, #0f1f30 100%);
+  box-shadow:
+    0 0 0 3px rgba(45, 212, 191, 0.18),
+    0 2px 8px rgba(45, 212, 191, 0.12);
+}
+
+:root.dark select:not([multiple]):disabled {
+  background-color: #0b1521;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%23475569' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color: #64748b;
+  border-color: #1e3146;
+}
+
+:root.dark select option {
+  background-color: #132234;
+  color: #e8f1f8;
+}
+
+:root.dark select option:checked {
+  background-color: #0f3a42;
+  color: #5eead4;
+}
+
+/* Custom professional dropdown component (.ql-select-*) */
+.ql-select-proxy {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0 !important;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.ql-select-trigger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-height: 40px;
+  padding: 0.5rem 0.65rem 0.5rem 0.875rem;
+  border-radius: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbfc 100%);
+  color: #10283f;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  box-shadow: 0 1px 2px rgba(16, 40, 63, 0.05);
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.ql-select-trigger--compact {
+  min-height: 34px;
+  padding: 0.35rem 0.55rem 0.35rem 0.75rem;
+  font-size: 0.75rem;
+  border-radius: 0.6rem;
+}
+
+.ql-select-trigger:not(:disabled):hover {
+  border-color: #0d9488;
+  background: linear-gradient(180deg, #ffffff 0%, #f2faf9 100%);
+  box-shadow: 0 2px 8px rgba(8, 127, 131, 0.09);
+}
+
+.ql-select-trigger:focus-visible,
+.ql-select-trigger--open {
+  outline: none;
+  border-color: #087f83;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(8, 127, 131, 0.16), 0 3px 10px rgba(8, 127, 131, 0.1);
+}
+
+.ql-select-trigger:disabled {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+.ql-select-placeholder {
+  color: #64748b;
+  font-weight: 400;
+}
+
+.ql-select-chevron-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+  background: #f1f5f9;
+  color: #475569;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.ql-select-trigger:not(:disabled):hover .ql-select-chevron-badge,
+.ql-select-chevron-badge--open {
+  background: #e2f5f3;
+  color: #087f83;
+}
+
+@keyframes qlDropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ql-select-menu {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid #d5e2ea;
+  border-radius: 1rem;
+  box-shadow: 0 20px 44px -12px rgba(16, 40, 63, 0.24), 0 4px 12px rgba(16, 40, 63, 0.06);
+  overflow: hidden;
+  animation: qlDropdownIn 0.15s ease-out;
+}
+
+.ql-select-search-wrap {
+  padding: 0.5rem 0.5rem 0.25rem;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.ql-select-search {
+  width: 100%;
+  border-radius: 0.65rem;
+  border: 1px solid #cbd5e1;
+  background: #f8fbfc;
+  padding: 0.42rem 0.7rem;
+  font-size: 0.78rem;
+  color: #10283f;
+  outline: none;
+}
+
+.ql-select-search:focus {
+  border-color: #087f83;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(8, 127, 131, 0.14);
+}
+
+.ql-select-list {
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 0.375rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ql-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.52rem 0.75rem;
+  border-radius: 0.65rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #1e3a52;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.ql-select-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ql-select-option--active,
+.ql-select-option:not(:disabled):hover {
+  background: #f0faf9;
+  color: #087f83;
+}
+
+.ql-select-option--selected {
+  background: #e1f4f2;
+  color: #065f63;
+  font-weight: 600;
+}
+
+/* Dark mode support for custom Select */
+:root.dark .ql-select-trigger {
+  background: linear-gradient(180deg, #132539 0%, #0d1926 100%);
+  border-color: #2b435e;
+  color: #e8f1f8;
+  box-shadow: 0 1px 2px rgba(2, 6, 14, 0.4);
+}
+
+:root.dark .ql-select-trigger:not(:disabled):hover {
+  border-color: #2dd4bf;
+  background: linear-gradient(180deg, #162b42 0%, #102031 100%);
+}
+
+:root.dark .ql-select-trigger:focus-visible,
+:root.dark .ql-select-trigger--open {
+  border-color: #2dd4bf;
+  background: #132539;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18);
+}
+
+:root.dark .ql-select-placeholder {
+  color: #94a3b8;
+}
+
+:root.dark .ql-select-chevron-badge {
+  background: #1b3149;
+  color: #9cb2c6;
+}
+
+:root.dark .ql-select-trigger:not(:disabled):hover .ql-select-chevron-badge,
+:root.dark .ql-select-chevron-badge--open {
+  background: #113c43;
+  color: #5eead4;
+}
+
+:root.dark .ql-select-menu {
+  background: rgba(15, 29, 45, 0.98);
+  border-color: #2b435e;
+  box-shadow: 0 22px 48px -12px rgba(2, 8, 18, 0.72);
+}
+
+:root.dark .ql-select-search-wrap {
+  border-bottom-color: #22384f;
+}
+
+:root.dark .ql-select-search {
+  background: #0b1622;
+  border-color: #2b435e;
+  color: #e8f1f8;
+}
+
+:root.dark .ql-select-option {
+  color: #d7e6f4;
+}
+
+:root.dark .ql-select-option--active,
+:root.dark .ql-select-option:not(:disabled):hover {
+  background: #173046;
+  color: #5eead4;
+}
+
+:root.dark .ql-select-option--selected {
+  background: #0f3b43;
+  color: #5eead4;
+}
+
+/* Executive Calendar Date Picker (.ql-date-*) */
+.ql-date-popover {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid #d5e2ea;
+  border-radius: 1rem;
+  padding: 0.85rem;
+  box-shadow: 0 22px 48px -12px rgba(16, 40, 63, 0.25), 0 4px 12px rgba(16, 40, 63, 0.06);
+  animation: qlDropdownIn 0.15s ease-out;
+}
+
+.ql-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.ql-date-nav {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.55rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fbfc;
+  color: #10283f;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ql-date-nav:not(:disabled):hover {
+  border-color: #087f83;
+  background: #e6f6f5;
+  color: #087f83;
+}
+
+.ql-date-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ql-date-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 0.35rem;
+}
+
+.ql-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.ql-date-day {
+  height: 34px;
+  border-radius: 0.55rem;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #10283f;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.ql-date-day:not(:disabled):hover {
+  background: #e8f7f6;
+  color: #065f63;
+}
+
+.ql-date-day--today {
+  border-color: #087f83;
+  color: #087f83;
+  font-weight: 700;
+}
+
+.ql-date-day--selected {
+  background: #087f83 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 3px 8px rgba(8, 127, 131, 0.28);
+}
+
+.ql-date-day:disabled {
+  color: #cbd5e1;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.ql-date-footer {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #edf2f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:root.dark .ql-date-popover {
+  background: rgba(15, 29, 45, 0.98);
+  border-color: #2b435e;
+  box-shadow: 0 22px 48px -12px rgba(2, 8, 18, 0.72);
+}
+
+:root.dark .ql-date-header span {
+  color: #e8f1f8;
+}
+
+:root.dark .ql-date-nav {
+  background: #132539;
+  border-color: #2b435e;
+  color: #e8f1f8;
+}
+
+:root.dark .ql-date-nav:not(:disabled):hover {
+  border-color: #2dd4bf;
+  background: #113c43;
+  color: #5eead4;
+}
+
+:root.dark .ql-date-day {
+  color: #e2edf6;
+}
+
+:root.dark .ql-date-day:not(:disabled):hover {
+  background: #173046;
+  color: #5eead4;
+}
+
+:root.dark .ql-date-day--today {
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+:root.dark .ql-date-day:disabled {
+  color: #3a516a;
+}
+
+:root.dark .ql-date-footer {
+  border-top-color: #22384f;
+}
